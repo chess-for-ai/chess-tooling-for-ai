@@ -1,6 +1,22 @@
 {
  "releases": [
   {
+   "version": "1.0.2",
+   "date": "2026-12-31",
+   "new": {
+    "all": [
+     "The update check no longer mistakes the sample games for a new web address."
+    ]
+   },
+   "agent": {
+    "all": [
+     "Moving from 1.0.0 or 1.0.1 set up from the single file, it may still ask about \"example.c\". That is a scrap of the sample games, not an address. This version stops it."
+    ]
+   },
+   "manifest": "f72ac6f9f9ca49b91c643ded0aa685f92ea24aac694a7067442e35f7b1763706",
+   "commit": "a869f2ceba9f93c5978f20b104fd33bb9a6fddd4"
+  },
+  {
    "version": "1.0.1",
    "date": "2026-12-31",
    "new": {
