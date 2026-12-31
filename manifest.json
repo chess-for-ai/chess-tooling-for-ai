@@ -1,5 +1,5 @@
 {
- "version": "1.0.0",
+ "version": "1.0.1",
  "files": {
   "CREDITS.md": "f869314b1908807703eeb88a7f21d2b0a265922807af5f80efc419529755b828",
   "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
@@ -81,8 +81,9 @@
   "library/sample/sample.db": "0eb95df103edbf5f665b9753d00f6cdded91814bd7b8cd063e928d6dc96b9897",
   "library/status.py": "208999bab1bb7e2b7397c0531daef7d2a8e9c3aa22fab4d1f0418a5739682408",
   "library/test_library.py": "d1ddfcb2253386fa9b89ea1de5c6a8c8a2dfd8b2f62726d6113e63280db6d235",
-  "tools/pack.py": "8a3656b1dfc78b152759155d76fc5b9b0d09056fd99766129bcc3a0a63113459",
+  "tools/pack.py": "79b3ac671e60a006327fb9870c672f5b53e92cae85d4dccc4eff49fc1917403e",
   "tools/release.py": "ca891b1b1d1545be2621b5aa38ebfad73cdcd3b49577aef403bfe9c541903991",
+  "tools/test_pack.py": "15b746a1fb8151bb52eae8b7a7bb48bfd2336be56bfe10f4538e86c49c333b9d",
   "update.py": "df69167bb4bffdbfea89501791741e4e33eb2f4912c15e0c35cfbdf67799cf12"
  }
 }
