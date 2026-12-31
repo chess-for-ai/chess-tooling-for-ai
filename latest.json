@@ -1,0 +1,26 @@
+{
+ "releases": [
+  {
+   "version": "1.0.0",
+   "date": "2026-12-31",
+   "new": {
+    "all": [
+     "The first public release. Everything is in one place, and one nightly check keeps the parts you use up to date."
+    ],
+    "coach": [
+     "Accuracy is now quoted with how often a reason is given at all."
+    ],
+    "after-the-game": [
+     "An opponent's blunder now comes with the reason, and a tactic you play is always named."
+    ],
+    "hold-the-win": [
+     "A new default set of chess pieces."
+    ],
+    "find-the-mate": [
+     "A new default set of chess pieces."
+    ]
+   },
+   "manifest": "b819e8b4118cd18fac4b3e8e33a54d29ab1ad7fb593d4b333297d013847afbf1"
+  }
+ ]
+}

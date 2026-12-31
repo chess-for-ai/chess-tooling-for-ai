@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hold the win</title>
+<meta name="claude:search" content="A chess practice set of 28 winning positions. On each board you pick a move that keeps the win, check the opponent's best check or capture, then play it or take it back, or play the line on against Stockfish in the browser. Every legal move is scored. A chess puzzle trainer with one large pink and white board, a progress strip and a replay of missed positions.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ee88a8;--ink:#2d2326;--dim:#6d5a60;--line:#f0cfd5;--lt:#fff;--dk:#f6d9dd;--lt-last:#e4b0b7;--dk-last:#e19da6;--sel:#d27c8b;--coord:#c97686;--arrow:#2477b8;--key:#a33a5a;--onkey:#fff;--bad:#c01717;--good:#15803d;--deep:#54132c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 22% 90px,#fbe0fb99 0 88px,#fbe0fb00 96px),radial-gradient(circle at 86% 40px,#f8ccf5aa 0 104px,#f8ccf500 114px),radial-gradient(circle at 58% 210px,#f7bfe088 0 74px,#f7bfe000 82px),radial-gradient(circle at 4% 620px,#f9a7bd55 0 120px,#f9a7bd00 132px),radial-gradient(circle at 94% 760px,#f9a7bd55 0 150px,#f9a7bd00 162px),linear-gradient(#f2a8cd,#ee88a8 420px,#e25f70 900px,#cb4c5c 1500px) var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}h1,h2,p{margin:0}a{color:inherit;text-underline-offset:3px}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 18px;border-radius:8px;border:1.5px solid var(--key);background:none;color:var(--key);cursor:pointer}
+button.main{background:var(--key);color:var(--onkey)}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:1000px;margin:auto;padding:14px 16px 40px;display:grid;gap:12px}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:36px}header,#strip{grid-column:1/-1}}
+</style></head><body>
+@@PIECES@@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:var(--arrow)"/></marker></defs></svg>
+<main>
+<style>
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}h1{font-size:28px;line-height:1.05;font-weight:700}header{color:var(--deep)}
+#count{font-weight:600;font-variant-numeric:tabular-nums}
+/* Held is always green and missed is always red, whatever the board looks like. Do not theme these. */
+#strip{--held:#15803d;--missed:#d11a1a;--todo:#d5d3d6;display:flex;gap:3px;background:#fff;border-radius:9px;padding:6px 7px}#strip i{flex:1;height:10px;border-radius:2px;background:var(--todo)}#strip i.h{background:var(--held)}#strip i.x{background:var(--missed)}#strip i.now{outline:2px solid #1c1a1d;outline-offset:1px}
+</style>
+<header><h1>Hold the win</h1><span id="count"></span></header>
+<div id="strip" role="img" aria-label="Progress"></div>
+<style>
+#wrap{position:relative;aspect-ratio:1;width:100%;max-width:min(100%,72vh);margin:auto;touch-action:manipulation}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);height:100%;border-radius:6px;overflow:hidden}
+#board button{all:unset;position:relative;display:block;cursor:pointer;-webkit-tap-highlight-color:transparent;background:var(--lt)}
+#board button.d{background:var(--dk)}#board button:focus-visible{outline:3px solid var(--arrow);outline-offset:-3px}
+#board button.last{background:var(--lt-last)}#board button.d.last{background:var(--dk-last)}#board button.sel,#board button.d.sel{background:var(--sel)}
+#board button.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--deep);opacity:.4}
+#board button.to.occ::after{inset:4%;background:none;border:4px solid var(--deep)}
+#board svg{position:absolute;inset:3%;width:94%;height:94%}
+#board small{position:absolute;font-size:11px;font-weight:700;line-height:1;color:var(--coord)}small.f{right:3px;bottom:2px}small.r{left:3px;top:3px}
+#arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(max-width:819px){#wrap{width:calc(100% + 32px);max-width:none;margin:0 -16px}#board{border-radius:0}}
+</style>
+<div id="wrap"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+<style>
+#panel{display:grid;gap:12px;align-content:start;align-self:start;background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #7a1f3a33}#say{min-height:84px}#say h2{font-size:21px;line-height:1.2;font-weight:700;margin-bottom:4px}#say p+p{margin-top:6px}#say.bad h2{color:var(--bad)}#say.good h2{color:var(--good)}
+#acts{display:flex;flex-wrap:wrap;gap:10px}#acts button{flex:1 1 40%;padding:0 8px}
+#more{border-top:1px solid var(--line);padding-top:12px;color:var(--dim);font-size:15px;display:grid;gap:8px}#more b{color:var(--ink)}
+#nav{display:flex;gap:10px;align-items:center;justify-content:space-between}#nav button{border-color:var(--line);color:var(--ink);font-weight:500}
+footer{font-size:13px;color:var(--dim)}
+.copy{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.copy span{flex:1 0 100%}.copy .same{flex:1 0 100%;display:grid;place-items:center;min-height:46px;border-radius:8px;background:var(--key);color:var(--onkey);font-weight:600;text-decoration:none}.copy input{flex:1 1 140px;font:16px system-ui,sans-serif;min-height:46px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+</style>
+<section id="panel">
+<div id="say" aria-live="polite"><h2>Loading the positions</h2></div>
+<div id="acts"></div>
+<div id="more" hidden></div>
+<div id="nav"><button id="prev">Previous</button><button id="skip">Skip</button></div>
+<footer><b>Hold the win <span id="ver"></span></b><br>A move holds the win if it stays within 10 points of the best move's win chance. Scores: Stockfish 17.1, depth 17. When you play on, pawns promote to a queen. Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, <a href="engine/copying.txt">GPLv3</a>. @@CREDIT@@ Free software: <a href="https://github.com/chess-for-ai/chess-tooling-for-ai">source code</a>, AGPL-3.</footer>
+</section>
+</main>
+<script src="chess.js"></script>
+<script>
+{
+const VERSION='@@VERSION@@',UPDATED='@@UPDATED@@';
+const $=i=>document.getElementById(i),KEY='hold-the-win-v1';
+let Q=[],S={done:{},queue:null,i:0},cur,phase,sel,mv,failed,P=null,run=0;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.done)S=s}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const cap=s=>s[0].toUpperCase()+s.slice(1),opp=()=>cur.col==='white'?'Black':'White';
+const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const parse=f=>{const b={};f.split('/').forEach((row,y)=>{let x=0;for(const ch of row)if(+ch)x+=+ch;else b['abcdefgh'[x++]+(8-y)]=ch});return b};
+const xy=s=>{let x='abcdefgh'.indexOf(s[0]),y=8-s[1];return cur.col==='white'?[x,y]:[7-x,7-y]};
+const best=q=>Math.max(...Object.values(q.mv).map(m=>m.w));
+const holds=(q,m)=>m.w>=best(q)-10;
+const chance=m=>m.end?'checkmate':m.m>0?'mate in '+m.m:m.m!=null&&m.m<=0?'they mate in '+Math.max(1,-m.m):m.w+'%';
+
+function draw(fen,last,arrow){
+  const b=parse(fen),bd=$('board'),had=document.activeElement?.dataset?.s;bd.textContent='';
+  const tos=!sel?[]:phase==='play'?P.g.moves({square:sel,verbose:true}).map(m=>m.to):Object.keys(cur.mv).filter(u=>u.startsWith(sel)).map(u=>u.slice(2,4));
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const x=cur.col==='white'?c:7-c,y=cur.col==='white'?r:7-r,s='abcdefgh'[x]+(8-y),p=b[s],e=el('button');
+    e.dataset.s=s;e.className=((x+y)%2?'d ':'')+(last?.includes(s)?'last ':'')+(sel===s?'sel ':'')+(tos.includes(s)?'to '+(p?'occ':''):'');
+    e.setAttribute('aria-label',s+(p?', '+(p===p.toUpperCase()?'white ':'black ')+names[p.toLowerCase()]:''));
+    if(p){const v=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');v.setAttribute('viewBox','0 0 45 45');u.setAttribute('href','#p'+p);v.append(u);e.append(v)}
+    if(r===7)e.append(el('small',s[0],'f'));if(c===0)e.append(el('small',s[1],'r'));
+    e.onclick=()=>tap(s,p);bd.append(e);if(had===s)e.focus({preventScroll:true});
+  }
+  const a=$('arrow');a.textContent='';
+  if(arrow){const[p,q]=[xy(arrow.slice(0,2)),xy(arrow.slice(2,4))],l=document.createElementNS('http://www.w3.org/2000/svg','line');
+    for(const[k,v]of Object.entries({x1:p[0]+.5,y1:p[1]+.5,x2:q[0]+.5,y2:q[1]+.5,style:'stroke:var(--arrow)','stroke-width':.16,'stroke-linecap':'round','marker-end':'url(#ah)',opacity:.9}))l.setAttribute(k,v);a.append(l)}
+}
+function say(h,ps,cls){const s=$('say');s.className=cls||'';s.textContent='';s.append(el('h2',h),...ps.map(t=>el('p',t)))}
+function acts(l){$('acts').textContent='';for(const[t,f,m]of l){const b=el('button',t,m?'main':'');b.onclick=f;$('acts').append(b)}}
+function strip(){
+  $('strip').textContent='';Q.forEach(q=>{const i=el('i');i.className=(S.done[q.id]==='h'?'h ':S.done[q.id]?'x ':'')+(q===cur?'now':'');$('strip').append(i)});
+  const v=Object.values(S.done);$('strip').setAttribute('aria-label',v.filter(x=>x==='h').length+' held, '+v.filter(x=>x!=='h').length+' missed, '+(Q.length-v.length)+' not tried');$('count').textContent=v.length?v.filter(x=>x==='h').length+' of '+v.length+' held':Q.length+' positions';
+}
+const list=()=>S.queue?S.queue.map(id=>Q.find(q=>q.id===id)).filter(Boolean):Q;
+function open(i){
+  const L=list();if(i>=L.length)return end();
+  S.i=Math.max(0,i);cur=L[S.i];S.at=cur.id;failed=false;save();fresh();
+}
+function fresh(){
+  run++;P=null;phase='pick';sel=mv=null;$('more').hidden=true;$('wrap').hidden=$('nav').hidden=false;$('prev').disabled=!S.i;$('skip').hidden=false;$('skip').textContent='Skip';strip();
+  draw(cur.fen,cur.prev&&[cur.prev.slice(0,2),cur.prev.slice(2,4)]);
+  say(cap(cur.col)+' to play. Your win chance is '+best(cur)+'%.',['Find a move that keeps it. Move '+cur.n+', position '+(S.i+1)+' of '+list().length+'.']);acts([]);
+}
+function tap(s,p){
+  if(phase==='play')return playTap(s,p);
+  if(phase!=='pick')return;
+  const u=sel&&Object.keys(cur.mv).filter(k=>k.startsWith(sel+s)).sort((a,b)=>(b[4]==='q')-(a[4]==='q'))[0];
+  if(u){sel=null;mv=u;phase='check';draw(cur.mv[u].f,[u.slice(0,2),u.slice(2,4)]);
+    say('What’s '+opp()+'’s best check or capture?',['You’ve chosen '+cur.mv[u].s+'. Look at every check and capture they have, then decide.']);
+    return acts([['Play it',judge,1],['Take it back',fresh]])}
+  const mine=p&&(p===p.toUpperCase())===(cur.col==='white');sel=mine&&s!==sel?s:null;
+  draw(cur.fen,cur.prev&&[cur.prev.slice(0,2),cur.prev.slice(2,4)]);
+}
+function judge(){
+  const m=cur.mv[mv],b=best(cur),ok=holds(cur,m),drop=b-m.w;phase='done';
+  if(!S.done[cur.id]){S.done[cur.id]=ok?'h':'x'}else if(ok&&S.queue&&!failed)S.done[cur.id]='h';
+  if(!ok)failed=true;save();strip();
+  draw(m.f,[mv.slice(0,2),mv.slice(2,4)],m.ru);
+  const line=m.l?.length>1?'Best play from there: '+m.l.join(' ')+'.':'';
+  if(m.end)say(m.s+' is checkmate',['Nothing left to hold.'],'good');
+  else if(ok)say(m.s+(mv===top()?' is the best move':' holds the win'),['Win chance after it: '+chance(m)+'.'+(m.r?' Their best reply is '+m.r+'.':'')],'good');
+  else say(drop>=20?m.s+' throws it away':m.s+' lets some of it go',[b+'% to '+chance(m)+'.'+(m.r?' '+opp()+' plays '+m.r+(m.t?', the kind of reply to look for.':'. It isn’t a check or capture, so this one is harder to spot.'):''),line].filter(Boolean),'bad');
+  if(ok){reveal();acts([['Next',()=>open(S.i+1),1],...on(m),...(mv===top()?[]:[['Show best move',showBest]]),['Try another move',fresh]])}
+  else{const o=$('more');o.textContent='';o.append(game());o.hidden=false}
+  if(!ok)acts([['Try again',fresh,1],...on(m),['Show best move',()=>{reveal();showBest()}]]);
+  load().catch(()=>{});
+}
+const top=()=>Object.keys(cur.mv)[0];
+function showBest(){
+  const u=top(),m=cur.mv[u];mv=u;draw(cur.fen,null,u);
+  say('Best is '+m.s+'.',['Win chance after it: '+chance(m)+'.',m.l?'Best play from there: '+m.l.join(' ')+'.':''].filter(Boolean));
+  acts([['Next',()=>open(S.i+1),1],...on(m),['Try another move',fresh]]);
+}
+function game(){
+  const p=cur.mv[cur.played],g=el('p'),same=mv===cur.played;
+  g.append(el('b',same?'You played '+p.s+' in the game too. ':'In the game you played '+p.s+': '),same?'':best(cur)+'% to '+chance(p)+(p.r?', because of '+p.r:'')+'. ',cur.spent!=null?'You spent '+Math.max(1,Math.round(cur.spent))+' s on it. ':'');
+  const l=el('a','Open the '+cur.date+' game on Chess.com');l.href=cur.url;l.target='_blank';l.rel='noopener';g.append(l);return g;
+}
+function reveal(){
+  const k=Object.values(cur.mv).filter(m=>holds(cur,m)).sort((a,b)=>b.w-a.w||(b.m>0)-(a.m>0)),o=$('more');o.textContent='';o.hidden=false;$('skip').hidden=true;
+  const a=el('p');a.append(el('b',k.length===1?'Only one move holds: ':k.length+' moves hold: '),k.slice(0,6).map(m=>m.s+' ('+chance(m)+')').join(', ')+(k.length>6?' and '+(k.length-6)+' more.':'.'));
+  o.append(a,game());
+}
+/* Playing the line on against Stockfish, on this device. It runs in a background worker where the page is allowed one. Where it isn't, it runs on the page itself: same engine, but the page can't move while it thinks. */
+const on=m=>m.end?[]:[['Play on from here',playOn]];
+const winOf=r=>r.mate!=null?(r.mate>0?100:0):Math.round(100/(1+Math.exp(-.00368208*Math.max(-1500,Math.min(1500,r.cp)))));
+let engine=null,wk=null,got=0;const onGot=n=>{const e=$('mb');if(e)e.textContent=(n/1e6).toFixed(1)+' of 7.3 MB'};
+function boot(url,js='engine/stockfish.js',ms=25000){return new Promise((ok,no)=>{
+  const w=new Worker(js+'#'+encodeURIComponent(url)),t=setTimeout(()=>{w.terminate();no(Error('did not answer in time'))},ms);
+  w.onerror=e=>{clearTimeout(t);w.terminate();no(Error(e&&e.message||'refused'))};
+  w.onmessage=e=>{if(String(e.data).startsWith('uciok')){clearTimeout(t);w.onerror=null;ok(new Fish(w))}};w.postMessage('uci')})}
+/* can this page start a worker made from text at all? Some browsers refuse without saying so, and asking a tiny one costs far less than waiting for the engine */
+const canWork=()=>new Promise(ok=>{let w,u;const end=x=>{clearTimeout(t);try{w&&w.terminate();URL.revokeObjectURL(u)}catch{}ok(x)},t=setTimeout(()=>end(false),4000);
+  try{u=URL.createObjectURL(new Blob(['onmessage=()=>postMessage(1)'],{type:'text/javascript'}));w=new Worker(u);w.onmessage=()=>end(true);w.onerror=()=>end(false);w.postMessage(0)}catch{end(false)}});
+/* may this page compile WebAssembly? An empty module is enough to ask */
+const canWasm=()=>{try{return!!new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]))}catch{return false}};
+/* anything that behaves like a worker: postMessage, onmessage, terminate */
+const greet=w=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('did not answer in time')),25000);w.onmessage=e=>{if(String(e.data).startsWith('uciok')){clearTimeout(t);ok(new Fish(w))}};w.postMessage('uci')});
+/* the engine's own script, loaded as a script and not in a worker. Needs no eval and no blob */
+async function onPage(bytes,file='engine/stockfish.js',id='sfjs'){
+  const tag=document.createElement('script'),own=$(id);
+  await new Promise((ok,no)=>{tag.onload=ok;tag.onerror=()=>no(Error('refused'));if(own)tag.textContent=own.textContent;else tag.src=file;document.head.append(tag);if(own)ok()});
+  if(!tag._exports)throw Error('refused');const api={onmessage:null,terminate(){}},say=l=>api.onmessage&&api.onmessage({data:l});
+  const short=x=>Error(String(x&&x.message||x).replace(/^Aborted\(|\)?\.? Build with -sASSERTIONS.*$/g,'').slice(0,120));
+  const mod=await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('did not answer in time')),25000),end=f=>x=>{clearTimeout(t);f(x)};tag._exports({INITIAL_MEMORY:33554432,wasmBinary:bytes,listener:say,locateFile:f=>f,onAbort:end(x=>no(short(x)))}).then(end(ok),end(x=>no(short(x))))});while(mod._isReady&&!mod._isReady())await new Promise(ok=>setTimeout(ok,10));
+  api.postMessage=c=>setTimeout(()=>mod.ccall('command',null,['string'],[c],{async:false}),/^go/.test(c)?60:0);      /* the wait lets the page show what it is doing before it stops to search */
+  return greet(api);
+}
+let spare=null,solo=false,tried1=[];                              /* solo: the engine is on the page, so there is one and it blocks */
+function load(){return engine||(engine=(async()=>{
+  tried1=[];const rung=async(name,f)=>{try{wk=await f();return true}catch(e){tried1.push(name+': '+(e&&e.message||'refused'));return false}};
+  let bytes=null,local,net=0;const fast=canWasm();
+  if(!fast)tried1.push('WebAssembly: refused');
+  else if($('wasm')){const t=atob($('wasm').textContent.trim());bytes=new Uint8Array(t.length);for(let i=0;i<t.length;i++)bytes[i]=t.charCodeAt(i)}
+  else if(!$('sfasm')){
+    try{
+      const r=await fetch(new URL('engine/stockfish.wasm',document.baseURI).href);if(!r.ok)throw 0;const parts=[];
+      if(r.body){const rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onGot&&onGot(got)}}else parts.push(new Uint8Array(await r.arrayBuffer()));
+      bytes=new Uint8Array(parts.reduce((n,x)=>n+x.length,0));let at=0;for(const x of parts){bytes.set(x,at);at+=x.length}
+    }catch{bytes=null;net=1;tried1.push('downloading the engine: failed')}
+  }
+  if(bytes){
+    const works=await canWork();if(!works)tried1.push('a small test worker: refused');
+    if($('wasm')){
+      if(works){
+        const give='{const t=atob("'+$('wasm').textContent.trim()+'"),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);self.fetch=async()=>new Response(b,{headers:{"Content-Type":"application/wasm"}})}\n';
+        const js=URL.createObjectURL(new Blob([give,$('sfjs').textContent],{type:'text/javascript'}));spare=()=>boot('stockfish.wasm',js);if(await rung('a background worker',spare))return}
+    }else{
+      local=URL.createObjectURL(new Blob([bytes],{type:'application/wasm'}));spare=()=>boot(local,undefined,works?25000:8000);if(await rung('a background worker',spare))return;
+      if(works){const direct=new URL('engine/stockfish.wasm',document.baseURI).href;spare=()=>boot(direct);if(await rung('a background worker, loading the engine itself',spare))return}
+    }
+  }
+  spare=null;solo=true;
+  if(typeof window.engineFactory==='function'&&await rung('the engine this site supplies',async()=>greet(await window.engineFactory(bytes))))return;
+  if(bytes&&await rung('the engine on the page',()=>onPage(bytes)))return;
+  /* the same Stockfish compiled to plain JavaScript: about ten times slower, but it needs no WebAssembly */
+  if(await rung('the engine in plain JavaScript',()=>onPage(new Uint8Array(8),'engine/stockfish-asm.js','sfasm')))return;
+  if(net){solo=false;throw Object.assign(Error('download'),{net:1})}
+  solo=false;throw Error('start');
+})().catch(e=>{engine=null;got=0;throw e}))}
+/* why it didn't load, in words that can be acted on. A screenshot of it should be enough to find the cause */
+const noEngine=e=>e&&e.net?'The engine file couldn’t be downloaded. Check your connection and try again.'+(tried1.length>2?' Tried '+tried1.join('; ')+'.':''):tried1.length?'This page isn’t allowed to run it here. Tried '+tried1.join('; ')+'.':'It stopped. Try again.';
+/* what to show when it fails, and get ready for another go */
+function fault(e){const died=wk&&wk.dead||/engine stopped/.test(e&&e.message||'');if(died){engine=null;wk=null;got=0}return died?['The chess engine stopped','Try again to restart it.']:['The chess engine didn’t load',noEngine(e)]}
+/* one search at a time. The answer is from the side to move */
+class Fish{
+  constructor(w){this.w=w;this.busy=false;this.chain=Promise.resolve()}
+  search(fen,ms){
+    if(solo)ms=Math.min(ms,1000);if(this.busy)this.w.postMessage('stop');
+    const q=this.chain.then(()=>new Promise((ok,no)=>{
+      const o={cp:0,mate:null,best:null},die=setTimeout(()=>{this.dead=true;no(Error('engine stopped'))},ms+15000);this.busy=true;
+      this.w.onmessage=e=>{const l=String(e.data),s=/ score (cp|mate) (-?\d+)/.exec(l);
+        if(s&&l.startsWith('info')&&!/bound/.test(l)){o.mate=s[1]==='mate'?+s[2]:null;o.cp=s[1]==='cp'?+s[2]:0}
+        if(l.startsWith('bestmove')){clearTimeout(die);o.best=l.split(' ')[1];this.busy=false;ok(o)}};
+      this.w.postMessage('position fen '+fen);this.w.postMessage('go depth 20 movetime '+ms)}));
+    this.chain=q.catch(()=>{});return q;
+  }
+}
+const search=(...a)=>wk.search(...a);
+const uci=u=>({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'});
+const brd=()=>P.g.fen().split(' ')[0];
+const lastSq=()=>{const h=P.g.history({verbose:true}),m=h[h.length-1];return m&&[m.from,m.to]};
+async function playOn(){
+  const id=++run,first=cur.mv[mv];phase='play';sel=null;P={g:new Chess(cur.full),busy:true,pre:null};P.g.move(uci(mv));
+  $('more').hidden=true;$('skip').hidden=false;$('skip').textContent='Next position';draw(brd(),lastSq());
+  if(!wk){say('Loading Stockfish',['It runs on your device, and only needs to load once per visit.']);if(!$('wasm')&&!$('sfasm')&&canWasm()){const p=el('p',(got/1e6).toFixed(1)+' of 7.3 MB');p.id='mb';$('say').append(p)}}acts([['Back to the puzzle',fresh]]);
+  try{await load()}catch(e){if(id===run)engineOff(e,playOn);return}
+  if(id!==run)return;
+  if(first.ru)P.g.move(uci(first.ru));
+  turn(first.ru?opp()+' plays '+first.r+'.':'Your move.',['Your win chance is '+first.w+'%. Play it out.']);
+}
+function engineOff(e,again){const f=fault(e);say(f[0],[f[1]],'bad');acts([['Try again',again,1],['Back to the puzzle',fresh]])}
+/* the engine stopped in the middle of a line: start it again and carry on from the same position */
+async function resume(){
+  const id=++run;P.busy=true;say('Loading Stockfish',['Your line is kept.']);acts([['Back to the puzzle',fresh]]);
+  try{await load()}catch(e){if(id===run)engineOff(e,resume);return}
+  if(id===run)turn('Your move.',['Carry on from here.']);
+}
+function turn(h,ps,cls){
+  P.busy=false;sel=null;draw(brd(),lastSq());line();if(P.g.game_over())return over();
+  say(h,ps,cls);playActs();const p=P;p.pre=search(P.g.fen(),1500).then(r=>({w:winOf(r),best:r.best}));p.pre.catch(()=>{});
+}
+function playActs(){acts([['Take back',back],['Show best move',hint],['Back to the puzzle',fresh]])}
+function playTap(s,p){
+  if(P.busy||P.g.game_over())return;
+  if(sel&&P.g.moves({square:sel,verbose:true}).some(m=>m.to===s)){const f=sel;sel=null;return mine(f,s)}
+  sel=p&&(p===p.toUpperCase())===(cur.col==='white')&&s!==sel?s:null;draw(brd(),lastSq());
+}
+async function mine(from,to){
+  const id=++run,p=P,before=p.g.fen(),pre=p.pre,m=p.g.move({from,to,promotion:'q'});p.busy=true;draw(brd(),lastSq());line();
+  if(p.g.game_over())return over();
+  say('You played '+m.san,['Stockfish is thinking.']);acts([['Back to the puzzle',fresh]]);
+  let a,r;try{a=await pre;r=await search(p.g.fen(),1000)}catch(e){if(id!==run)return;p.g.undo();draw(brd(),lastSq());line();return engineOff(e,resume)}
+  if(id!==run)return;
+  const now=100-winOf(r),drop=a.w-now,better=a.best&&a.best.slice(0,4)!==from+to?new Chess(before).move(uci(a.best)):null;
+  const rep=p.g.move(uci(r.best)),bad=drop>=10;
+  turn(opp()+' plays '+rep.san+'.',[bad?'Your '+m.san+' cost '+drop+' points: '+a.w+'% to '+now+'%.'+(better?' Better was '+better.san+'.':''):now>=60?'Your '+m.san+' keeps the win. Win chance '+now+'%.':'Your '+m.san+' cost little or nothing. Win chance '+now+'%.'],bad?'bad':now>=60?'good':'');
+}
+function back(){
+  const n=P.g.history().length;if(n<=2)return fresh();
+  run++;P.g.undo();if(P.g.turn()!==cur.col[0])P.g.undo();turn('Taken back.',['Try something else.']);
+}
+async function hint(){
+  const id=run,p=P;if(!p.pre)return;let a;try{a=await p.pre}catch(e){if(id===run)engineOff(e,resume);return}if(id!==run||!a.best)return;
+  const m=new Chess(p.g.fen()).move(uci(a.best));sel=null;draw(brd(),lastSq(),a.best);say('Best is '+m.san+'.',['It keeps you at about '+a.w+'%. Play it, or try your own.']);
+}
+function over(){
+  const g=P.g;P.busy=true;run++;const won=g.in_checkmate()&&g.turn()!==cur.col[0];
+  say(won?'Checkmate. You won it.':g.in_checkmate()?'Checkmate. Stockfish won.':g.in_stalemate()?'Stalemate. It’s a draw.':'A draw.',[won?'That’s the win held all the way to the end.':'Take back a move and try another way.'],won?'good':'bad');
+  acts([['Next',()=>open(S.i+1),won],['Take back',back,!won],['Back to the puzzle',fresh]]);
+}
+function line(){
+  const o=$('more');o.textContent='';o.hidden=false;let n=cur.n,w=cur.col==='white',t='';
+  P.g.history().forEach((x,i)=>{t+=(w?n+'. ':i?'':n+'... ')+x+' ';if(!w)n++;w=!w});
+  const a=el('p');a.append(el('b','Your line: '),t.trim());const l=el('a','Open this position on Lichess');l.href='https://lichess.org/analysis/standard/'+P.g.fen().replace(/ /g,'_');l.target='_blank';l.rel='noopener';o.append(a,l);
+}
+function end(){
+  cur=Q[0];phase='end';const miss=Q.filter(q=>S.done[q.id]==='x').map(q=>q.id),h=Q.filter(q=>S.done[q.id]==='h').length,left=Q.filter(q=>!S.done[q.id]).map(q=>q.id);
+  $('wrap').hidden=$('nav').hidden=true;$('more').hidden=true;strip();
+  say(h+' of '+Q.length+' held',[miss.length?miss.length+' to replay. Hold one first time in a replay and it turns to held.':left.length?'':'Every one held. Leave it a week, then start again.',left.length?left.length+' skipped so far.':''].filter(Boolean));
+  const go=q=>()=>{S.queue=q;open(0)};
+  acts([...(miss.length?[['Replay the missed ones',go(miss),1]]:[]),...(left.length?[['Play the skipped ones',go(left),!miss.length]]:[]),['Start again',()=>{S={done:{},queue:null,i:0};open(0)}]]);
+}
+/* Some apps that show web pages block links. If one doesn't open, offer its address to copy. */
+let linkTimer;
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('a[href^="http"]:not(.same)');if(!a)return;
+  let left=false;const gone=()=>{left=true};
+  addEventListener('blur',gone,{once:true});addEventListener('pagehide',gone,{once:true});document.addEventListener('visibilitychange',gone,{once:true});
+  clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(!left&&a.isConnected)copyBox(a)},1200);
+});
+function copyBox(a){
+  document.querySelectorAll('.copy').forEach(x=>x.remove());
+  const d=el('div',null,'copy'),i=el('input'),b=el('button','Copy');i.readOnly=true;i.value=a.href;i.id='link';i.setAttribute('aria-label','Link address');i.onfocus=()=>i.select();
+  b.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(a.href);ok=true}catch{i.focus();i.setSelectionRange(0,a.href.length);try{ok=document.execCommand('copy')}catch{}}b.textContent=ok?'Copied':'Press and hold to copy'};
+  /* a viewer that drops new tabs may still allow this; _top never replaces the page inside a frame with an error */
+  const o=el('a','Open it in this window');o.href=a.href;o.target='_top';o.className='same';
+  d.append(el('span','Link didn’t open? Try this instead. Your progress is saved.'),o,el('span','Or copy it and paste it into your browser.'),i,b);a.after(d);
+}
+$('prev').onclick=()=>open(S.i-1);$('skip').onclick=()=>open(S.i+1);
+($('data')?Promise.resolve(JSON.parse($('data').textContent)):fetch('positions.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(d=>{Q=d;$('ver').textContent=VERSION+' · '+Q.length+' positions, updated '+UPDATED;if(!Q.length){$('wrap').hidden=$('nav').hidden=$('more').hidden=true;$('acts').textContent='';return say('Nothing to practise yet',['None of your lost games has been a win thrown away in one move. If one is, it will appear here.'],'good')}const L=list(),at=L.findIndex(q=>q.id===S.at),next=L.findIndex(q=>!S.done[q.id]);open(at>=0?at:Math.max(0,next))}).catch(()=>say('The positions didn’t load',['Reload the page to try again.'],'bad'));
+}
+</script></body></html>

@@ -1,0 +1,22 @@
+# everything that belongs to a player or is built on their machine stays out of the repository
+__pycache__/
+.venv/
+.update/
+settings.sh
+*.db
+*.db.lock
+*.db-journal
+*.db-wal
+*.db-shm
+!library/sample/sample.db
+library/upstream/
+coach/blunder-tutor/
+apps/*/site/
+apps/*/reviews/
+apps/*/queue/
+apps/*/host.js
+apps/*/pieces.html
+apps/*/credit.txt
+apps/*/*.html
+!apps/*/*.template.html
+.DS_Store

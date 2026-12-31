@@ -1,0 +1,14 @@
+{
+ "contract": 1,
+ "tables": {
+  "library_info": ["contract"],
+  "games": ["url", "username", "end_time", "time_class", "time_control", "rules", "rated", "color", "my_rating", "opp_rating", "result", "pgn"],
+  "positions": ["url", "ply", "fen", "turn", "phase", "move_san", "move_uci", "cp", "best_uci", "depth"],
+  "position_detail": ["url", "ply", "mate", "pv"],
+  "game_analysis": ["url", "fast_depth", "deep_depth", "refined_plies", "seconds", "analyzed_at"],
+  "motif_game": ["url", "version", "tagged_at"],
+  "move_motif": ["url", "ply", "version", "tags", "details"],
+  "sync_state": ["last_poll_at", "last_poll_ok", "last_error", "games_new_last_poll", "latest_game_end_time"],
+  "processing_failures": ["url", "attempts", "last_error", "quarantined"]
+ }
+}

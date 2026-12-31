@@ -1,0 +1,20 @@
+# v2 ensemble voters, pinned to the versions validated 2026-12-25
+# against the Lichess puzzle corpus. Do not float these: the trust
+# tiers in vocabulary.py were measured on exactly these versions.
+chess-detect==0.2.1
+saulochess==0.1.7.1
+# saulochess 0.1.7.1 imports IPython.display but does not declare it;
+# without this pin a fresh install silently loses that voter
+# (found by fresh-install test 2026-12-25).
+ipython==9.19.1
+# build_game_corpus.py streams the Lichess monthly archive (.pgn.zst)
+zstandard==0.26.0
+# Not pip-installable from here, by design:
+# - upstream chess-coach: git clone https://github.com/m-allakov/chess-coach
+#   and check out commit 8331d85, then `pip install -e .` in that folder
+#   (it brings python-chess and the rest).
+# - Blunder Tutor (AGPL): never bundled. Clone
+#   https://github.com/MrLokans/chess-blunder-trainer (validated at
+#   commit 4352b1a) somewhere separate and set CHESS_BLUNDER_TUTOR_DIR
+#   to that checkout. Without it the ensemble reports that voter
+#   unavailable and the other four voters still work.

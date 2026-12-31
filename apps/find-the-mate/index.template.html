@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Find the mate</title>
+<meta name="claude:search" content="A chess practice set made from mates the player missed in their own games: mate in 1, 2 and 3, with a filter for each. Play the mate out on the board against the best defence, with hints and a reason when a move doesn’t work. One large pink and white board and a progress strip.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#ee88a8;--ink:#2d2326;--dim:#6d5a60;--line:#f0cfd5;--lt:#fff;--dk:#f6d9dd;--lt-last:#e4b0b7;--dk-last:#e19da6;--sel:#d27c8b;--coord:#c97686;--arrow:#2477b8;--key:#a33a5a;--onkey:#fff;--bad:#c01717;--good:#15803d;--deep:#54132c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 22% 90px,#fbe0fb99 0 88px,#fbe0fb00 96px),radial-gradient(circle at 86% 40px,#f8ccf5aa 0 104px,#f8ccf500 114px),radial-gradient(circle at 58% 210px,#f7bfe088 0 74px,#f7bfe000 82px),radial-gradient(circle at 4% 620px,#f9a7bd55 0 120px,#f9a7bd00 132px),radial-gradient(circle at 94% 760px,#f9a7bd55 0 150px,#f9a7bd00 162px),linear-gradient(#f2a8cd,#ee88a8 420px,#e25f70 900px,#cb4c5c 1500px) var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}h1,h2,p{margin:0}a{color:inherit;text-underline-offset:3px}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 18px;border-radius:8px;border:1.5px solid var(--key);background:none;color:var(--key);cursor:pointer}
+button.main{background:var(--key);color:var(--onkey)}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--bad);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:1000px;margin:auto;padding:14px 16px 40px;display:grid;gap:12px}
+@media(min-width:820px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:36px}header,#which,#strip{grid-column:1/-1}}
+</style></head><body>
+@@PIECES@@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:var(--arrow)"/></marker></defs></svg>
+<main>
+<style>
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}h1{font-size:28px;line-height:1.05;font-weight:700}header{color:var(--deep)}
+#count{font-weight:600;font-variant-numeric:tabular-nums}
+/* Held is always green and missed is always red, whatever the board looks like. Do not theme these. */
+#strip{--held:#15803d;--helped:#d98a00;--missed:#d11a1a;--todo:#d5d3d6;display:flex;gap:3px;background:#fff;border-radius:9px;padding:6px 7px}#strip i{flex:1;height:10px;border-radius:2px;background:var(--todo)}#strip i.h{background:var(--held)}#strip i.p{background:var(--helped)}#strip i.x{background:var(--missed)}#strip i.now{outline:2px solid #1c1a1d;outline-offset:1px}#strip.many{gap:1px}#strip.many i{border-radius:1px}
+#which{display:flex;gap:8px}#which button{flex:1;padding:0 6px;border-color:#fff;background:#ffffff59;color:var(--deep)}#which button[aria-pressed=true]{background:#fff;border-color:var(--deep)}#which small{font-weight:500;font-size:14px;font-variant-numeric:tabular-nums}
+</style>
+<header><h1>Find the mate</h1><span id="count"></span></header>
+<div id="which" role="group" aria-label="Which mates to practise"></div>
+<div id="strip" role="img" aria-label="Progress"></div>
+<style>
+#wrap{position:relative;aspect-ratio:1;width:100%;max-width:min(100%,72vh);margin:auto;touch-action:manipulation}
+#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);height:100%;border-radius:6px;overflow:hidden}
+#board button{all:unset;position:relative;display:block;cursor:pointer;-webkit-tap-highlight-color:transparent;background:var(--lt)}
+#board button.d{background:var(--dk)}#board button:focus-visible{outline:3px solid var(--arrow);outline-offset:-3px}
+#board button.last{background:var(--lt-last)}#board button.d.last{background:var(--dk-last)}#board button.sel,#board button.d.sel{background:var(--sel)}
+#board button.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--deep);opacity:.4}
+#board button.to.occ::after{inset:4%;background:none;border:4px solid var(--deep)}
+#board button.hint{box-shadow:inset 0 0 0 4px var(--arrow)}#board button.cov::before{content:"";position:absolute;inset:34%;background:linear-gradient(45deg,transparent 42%,var(--bad) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--bad) 42% 58%,transparent 58%);opacity:.75}
+#board svg{position:absolute;inset:3%;width:94%;height:94%}
+#board small{position:absolute;font-size:11px;font-weight:700;line-height:1;color:var(--coord)}small.f{right:3px;bottom:2px}small.r{left:3px;top:3px}
+#arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(max-width:819px){#wrap{width:calc(100% + 32px);max-width:none;margin:0 -16px}#board{border-radius:0}}
+</style>
+<div id="wrap"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
+<style>
+#panel{display:grid;gap:12px;align-content:start;align-self:start;background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #7a1f3a33}#say{min-height:84px}#say h2{font-size:21px;line-height:1.2;font-weight:700;margin-bottom:4px}#say p+p{margin-top:6px}#say.bad h2{color:var(--bad)}#say.good h2{color:var(--good)}
+#acts{display:flex;flex-wrap:wrap;gap:10px}#acts button{flex:1 1 40%;padding:0 8px}
+#more{border-top:1px solid var(--line);padding-top:12px;color:var(--dim);font-size:15px;display:grid;gap:8px}#more b{color:var(--ink)}
+#nav{display:flex;gap:10px;align-items:center;justify-content:space-between}#nav button{border-color:var(--line);color:var(--ink);font-weight:500}
+footer{font-size:13px;color:var(--dim)}
+.copy{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.copy span{flex:1 0 100%}.copy .same{flex:1 0 100%;display:grid;place-items:center;min-height:46px;border-radius:8px;background:var(--key);color:var(--onkey);font-weight:600;text-decoration:none}.copy input{flex:1 1 140px;font:16px system-ui,sans-serif;min-height:46px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+</style>
+<section id="panel">
+<div id="say" aria-live="polite"><h2>Loading the puzzles</h2></div>
+<div id="acts"></div>
+<div id="more" hidden></div>
+<div id="nav"><button id="prev">Previous</button><button id="skip">Skip</button></div>
+<footer><b>Find the mate <span id="ver"></span></b><br>Every puzzle is a mate you had in your own game and didn’t play. Any move that mates in time is right. @@CREDIT@@ Free software: <a href="https://github.com/chess-for-ai/chess-tooling-for-ai">source code</a>, AGPL-3.</footer>
+</section>
+</main>
+<script src="chess.js"></script>
+<script>
+{
+const VERSION='@@VERSION@@',UPDATED='@@UPDATED@@';
+const $=i=>document.getElementById(i),KEY='find-the-mate-v1';
+let Q=[],S={done:{},on:[1,2,3],queue:null,i:0},cur,phase,sel=null,G,left,T,last,failed,helped,hints,run=0;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.done)S={...S,...s}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const cap=s=>s[0].toUpperCase()+s.slice(1),opp=()=>cur.col==='white'?'Black':'White';
+const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const parse=f=>{const b={};f.split('/').forEach((row,y)=>{let x=0;for(const ch of row)if(+ch)x+=+ch;else b['abcdefgh'[x++]+(8-y)]=ch});return b};
+const xy=s=>{let x='abcdefgh'.indexOf(s[0]),y=8-s[1];return cur.col==='white'?[x,y]:[7-x,7-y]};
+const uci=u=>({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||'q'}),sq=u=>[u.slice(0,2),u.slice(2,4)],brd=()=>G.fen().split(' ')[0];
+const and=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' and '+l[l.length-1];
+
+function draw(arrow,marks={}){
+  const b=parse(brd()),bd=$('board'),had=document.activeElement?.dataset?.s;bd.textContent='';
+  const tos=sel?G.moves({square:sel,verbose:true}).map(m=>m.to):[];
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const x=cur.col==='white'?c:7-c,y=cur.col==='white'?r:7-r,s='abcdefgh'[x]+(8-y),p=b[s],e=el('button');
+    e.dataset.s=s;e.className=((x+y)%2?'d ':'')+(last?.includes(s)?'last ':'')+(sel===s?'sel ':'')+(tos.includes(s)?'to '+(p?'occ ':''):'')+(marks.hint===s?'hint ':'')+(marks.cov?.includes(s)?'cov':'');
+    e.setAttribute('aria-label',s+(p?', '+(p===p.toUpperCase()?'white ':'black ')+names[p.toLowerCase()]:''));
+    if(p){const v=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');v.setAttribute('viewBox','0 0 45 45');u.setAttribute('href','#p'+p);v.append(u);e.append(v)}
+    if(r===7)e.append(el('small',s[0],'f'));if(c===0)e.append(el('small',s[1],'r'));
+    e.onclick=()=>tap(s,p);bd.append(e);if(had===s)e.focus({preventScroll:true});
+  }
+  const a=$('arrow');a.textContent='';
+  if(arrow){const[p,q]=[xy(arrow.slice(0,2)),xy(arrow.slice(2,4))],l=document.createElementNS('http://www.w3.org/2000/svg','line');
+    for(const[k,v]of Object.entries({x1:p[0]+.5,y1:p[1]+.5,x2:q[0]+.5,y2:q[1]+.5,style:'stroke:var(--arrow)','stroke-width':.16,'stroke-linecap':'round','marker-end':'url(#ah)',opacity:.9}))l.setAttribute(k,v);a.append(l)}
+}
+function say(h,ps,cls){const s=$('say');s.className=cls||'';s.textContent='';s.append(el('h2',h),...ps.map(t=>el('p',t)))}
+function acts(l){$('acts').textContent='';for(const[t,f,m]of l){const b=el('button',t,m?'main':'');b.onclick=f;$('acts').append(b)}}
+/* a shuffled order that stays the same between visits, so the ticks and the place they stopped still fit. New puzzles find their own places in it.
+   Puzzles from one game are spread evenly through the list, because one can give the next away */
+function shuffle(l){
+  if(!S.seed)S.seed=1+Math.floor(Math.random()*1e9);
+  const at=s=>{let h=S.seed;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;return((h^h>>>13)>>>0)/4294967296},games={},key=new Map();
+  for(const q of l)(games[q.url]=games[q.url]||[]).push(q);
+  for(const u in games)games[u].sort((a,b)=>at(a.id)-at(b.id)).forEach((q,i,all)=>key.set(q,(at(u)+i)/all.length));
+  return[...l].sort((a,b)=>key.get(a)-key.get(b)||(a.id<b.id?-1:1));
+}
+const shown=()=>shuffle(Q.filter(q=>S.on.includes(q.n))),list=()=>S.queue?S.queue.map(id=>Q.find(q=>q.id===id)).filter(Boolean):shown();
+function which(){
+  $('which').textContent='';
+  for(const n of[1,2,3]){const has=Q.filter(q=>q.n===n).length,b=el('button','Mate in '+n+' '),on=S.on.includes(n);b.append(el('small',has));b.disabled=!has;b.setAttribute('aria-pressed',on&&!!has);
+    b.onclick=()=>{const l=on?S.on.filter(x=>x!==n):[...S.on,n].sort();if(!Q.some(q=>l.includes(q.n)))return;S.on=l;S.queue=null;resume()};$('which').append(b)}
+}
+function strip(){
+  const L=shown(),by=k=>L.filter(q=>S.done[q.id]===k).length;$('strip').textContent='';$('strip').className=L.length>30?'many':'';L.forEach(q=>{const i=el('i');i.className=(S.done[q.id]||'')+(q===cur?' now':'');$('strip').append(i)});
+  $('strip').setAttribute('aria-label',by('h')+' found, '+by('p')+' found with a hint, '+by('x')+' missed, '+L.filter(q=>!S.done[q.id]).length+' not tried');$('count').textContent=by('h')+' of '+L.length+' found';
+}
+function open(i){const L=list();if(i>=L.length)return end();S.i=Math.max(0,i);cur=L[S.i];S.at=cur.id;failed=helped=false;save();fresh()}
+/* carry on where they were, or at the first one not tried */
+function resume(){const L=list(),at=L.findIndex(q=>q.id===S.at),next=L.findIndex(q=>!S.done[q.id]);which();open(at>=0&&!S.done[S.at]?at:Math.max(0,next))}
+const day=t=>{const d=new Date(t*1000);return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',...(d.getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})})};
+/* where the puzzle comes from: the game, how it ended, and what this mate would have saved */
+function story(q){
+  const from='This is from your game'+(q.opp?' against '+q.opp:'')+' on '+day(q.end)+'.',end='You went on to '+q.res+(q.how?' '+q.how:''),k=q.sooner;
+  if(k>0)return[from,end+', but you had a chance to mate '+k+(k===1?' move':' moves')+' earlier. Can you find it?'];
+  if(q.res==='win'&&q.how==='by checkmate')return[from,end+' just as soon, but only because they let you. Here you could have forced it. Can you find how?'];
+  return[from,end+', but you had a forced mate here. Can you find it?'];
+}
+function fresh(){
+  run++;G=new Chess(cur.fen);left=cur.n;T=cur.tree;last=cur.prev&&sq(cur.prev);sel=null;hints=0;phase='pick';$('more').hidden=true;$('wrap').hidden=$('nav').hidden=false;$('prev').disabled=!S.i;$('skip').hidden=false;strip();draw();
+  say(cap(cur.col)+' to play. Mate in '+cur.n+'.',story(cur));acts([['Hint',hint],['Show best move',best]]);
+}
+/* the moves that still mate in time */
+const good=()=>left===1?G.moves({verbose:true}).filter(m=>{G.move(m);const x=G.in_checkmate();G.undo();return x}).map(m=>m.from+m.to+(m.promotion||'')):Object.keys(T.w);
+function mark(k){const was=S.done[cur.id];if(k==='x'?!was||(S.queue&&was!=='h'):!was||(S.queue&&!failed))S.done[cur.id]=k;save();strip()}
+function tap(s,p){
+  if(phase!=='pick')return;
+  const l=sel?G.moves({square:sel,verbose:true}).filter(m=>m.to===s):[];
+  if(l.length>1){phase='promote';const f=sel;say('Promote to which piece?',['']);return acts([['q','Queen'],['n','Knight'],['r','Rook'],['b','Bishop']].map(([k,t],i)=>[t,()=>{phase='pick';play(f+s+k)},!i]))}
+  if(l.length)return play(sel+s);
+  sel=p&&(p===p.toUpperCase())===(cur.col==='white')&&s!==sel?s:null;draw();
+}
+function play(u){
+  const w=good(),ok=w.includes(u),m=G.move(uci(u)),id=++run,before=last;sel=null;last=sq(u);hints=0;
+  if(!ok)return miss(u,m,before);
+  if(G.in_checkmate())return won(m);
+  phase='wait';draw();say(m.san+' is right',[opp()+' is replying.'],'good');acts([]);
+  setTimeout(()=>{
+    if(id!==run)return;const go=T.w[u],r=G.move(uci(go.r));last=sq(go.r);T=go.next;left--;phase='pick';draw();
+    say(opp()+' plays '+r.san+'.',[left===1?'Now finish it: mate in 1.':'Keep going: mate in '+left+'.'],'good');acts([['Hint',hint],['Show best move',best],['Start again',fresh]]);
+  },800);
+}
+/* a move that doesn't work: say what lets them out, from the board and not from a score */
+function miss(u,m,before){
+  phase='shown';failed=true;mark('x');const o=opp(),R=G.moves({verbose:true});let head,text,arrow=null;
+  if(G.in_stalemate()){head=m.san+' is stalemate';text=[o+' has no legal move and isn’t in check, so the game is a draw.']}
+  else if(G.in_draw()||!R.length){head=m.san+' is a draw';text=['There aren’t enough pieces left to mate.']}
+  else if(left===1&&!G.in_check()){head=m.san+' isn’t check';text=['A mate in 1 has to attack the king.']}
+  else if(left===1){
+    const from=G.turn()===cur.col[0]?'':m.to,king=R.filter(x=>x.piece==='k'),take=R.filter(x=>x.flags.includes('c')&&x.to===from),away=[...new Set(king.filter(x=>x.to!==from).map(x=>x.to))],block=R.filter(x=>x.piece!=='k'&&x.to!==from),out=[];
+    if(take.length)out.push(o+' can take your '+names[m.promotion||m.piece]+' with the '+names[take[0].piece]+'.');
+    if(away.length)out.push('The king can go to '+and(away.slice(0,4)).replace(/ and ([^ ]+)$/,' or $1')+'.');
+    if(block.length&&out.length<2)out.push(o+' can answer with '+block[0].san+'.');
+    const a=take[0]||king.find(x=>x.to!==from)||block[0];arrow=a.from+a.to;head=m.san+' is check, but not mate';text=out;
+  }else{
+    const[r,k]=T.x[u]||['',0],a=r&&new Chess(G.fen()).move(uci(r));arrow=r||null;
+    head=k?m.san+' takes longer':m.san+' doesn’t force it';
+    text=[(a?'After '+a.san+' there’s no mate in '+(left-1)+'. ':'')+(k?'It still wins, but mate takes '+k+' moves.':'')].filter(Boolean);text.push('You have a mate in '+left+' here.');
+  }
+  draw(arrow);say(head,text,'bad');
+  const redo=f=>()=>{run++;G.undo();last=before;phase='pick';draw();f()};
+  acts([['Try again',redo(ask),1],['Hint',redo(hint)],['Show best move',redo(best)]]);
+}
+function ask(){say('Mate in '+left+'.',[left===cur.n?cap(cur.col)+' to play. Have another look.':'You’re part of the way there. Have another look.']);acts([['Hint',hint],['Show best move',best]])}
+/* first what kind of move, then which piece */
+function hint(){
+  const w=good(),sans=w.map(u=>{const m=G.move(uci(u));G.undo();return m.san}),c=sans.filter(x=>/[+#]$/.test(x)).length;helped=true;hints++;sel=null;
+  if(hints===1&&left>1){draw();say(c===w.length?'It starts with a check.':c?'There’s more than one way.':'The first move isn’t a check.',[c===w.length?'Look at every check you have.':c?'One of them is a check.':'Look for a quiet move that leaves the king nowhere to go.']);return acts([['Which piece?',hint],['Show best move',best]])}
+  draw(null,{hint:w[0].slice(0,2)});say('It’s the '+names[G.get(w[0].slice(0,2)).type]+' on '+w[0].slice(0,2)+'.',['Where does it go?']);acts([['Show best move',best]]);
+}
+function best(){
+  const u=good()[0],m=G.move(uci(u));G.undo();failed=true;mark('x');sel=null;draw(u);
+  say('Best is '+m.san+'.',[left===1?'That’s mate. Play it on the board.':'Play it on the board, then find the next move.']);acts([['Next puzzle',()=>open(S.i+1)]]);
+}
+/* who attacks a square, on a board given as {square: piece} */
+function hits(b,to,white){
+  const f=s=>['abcdefgh'.indexOf(s[0]),+s[1]],at=(x,y)=>x>=0&&x<8&&y>0&&y<9?'abcdefgh'[x]+y:null,[x,y]=f(to),out=[],mine=(s,k)=>s&&b[s]&&(b[s]===b[s].toUpperCase())===white&&k.includes(b[s].toLowerCase());
+  for(const[dx,dy]of[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]){const s=at(x+dx,y+dy);if(mine(s,'n'))out.push(s)}
+  for(const dx of[-1,1]){const s=at(x+dx,y+(white?-1:1));if(mine(s,'p'))out.push(s)}
+  for(const dx of[-1,0,1])for(const dy of[-1,0,1])if(dx||dy){for(let n=1;n<8;n++){const s=at(x+dx*n,y+dy*n);if(!s)break;if(!b[s])continue;if(mine(s,(dx&&dy?'bq':'rq')+(n===1?'k':'')))out.push(s);break}}
+  return out;
+}
+/* why it is mate, read off the board */
+function why(){
+  const b=parse(brd()),me=cur.col==='white',king=Object.keys(b).find(s=>b[s]===(me?'k':'K')),by=hits(b,king,me),nm=s=>names[b[s].toLowerCase()]+' on '+s,open={...b};delete open[king];
+  const cov={},own=[],cross=[];let guard='';
+  for(let dx=-1;dx<2;dx++)for(let dy=-1;dy<2;dy++){const x='abcdefgh'.indexOf(king[0])+dx,y=+king[1]+dy;if(!(dx||dy)||x<0||x>7||y<1||y>8)continue;const s='abcdefgh'[x]+y,p=b[s];
+    if(p&&(p===p.toUpperCase())!==me){own.push(s);continue}
+    const a=hits(open,s,me);if(!a.length)continue;if(by.includes(s)){guard=' The king can’t take it, because the '+nm(a[0])+' protects it.';continue}
+    const c=a.find(q=>by.includes(q))||a[0];(cov[c]=cov[c]||[]).push(s);if(!p)cross.push(s)}
+  const rank=me?'8':'1',front=own.filter(s=>s[1]!==king[1]).length,wide=king[0]==='a'||king[0]==='h'?2:3;
+  const name=by.length===1&&b[by[0]].toLowerCase()==='n'&&own.length===(king[0]==='a'||king[0]==='h'?2:3)+(king[1]==='1'||king[1]==='8'?0:3)+(king[1]==='1'||king[1]==='8'?(king[0]==='a'||king[0]==='h'?1:2):2)?'A smothered mate. ':by.length===1&&'rq'.includes(b[by[0]].toLowerCase())&&king[1]===rank&&by[0][1]===rank&&front===wide?'A back-rank mate. ':'';
+  const said=Object.entries(cov).sort((a,c)=>by.includes(c[0])-by.includes(a[0])).map(([p,l])=>'The '+nm(p)+(by.includes(p)?' also':'')+' covers '+and(l)+'.');
+  return{cross,text:[name+(by.length>1?'Double check from the '+and(by.map(nm))+'.':'Check from the '+nm(by[0])+'.')+guard,said.join(' ')+(own.length?' '+opp()+'’s own '+(own.length===1?names[b[own[0]].toLowerCase()]+' blocks ':'pieces block ')+and(own)+'.':'')].filter(x=>x.trim())};
+}
+function won(m){
+  phase='done';mark(failed?'x':helped?'p':'h');const y=why(),clean=!failed&&!helped;draw(null,{cov:y.cross});
+  say(m.san+' is checkmate',[clean?'Found it, first try.':'',...y.text].filter(Boolean),'good');after();acts([['Next puzzle',()=>open(S.i+1),1],['Play it again',fresh]]);
+}
+function after(){
+  const g=new Chess(cur.fen),first=G.history()[0],w=cur.n===1?g.moves().filter(x=>x.endsWith('#')):Object.keys(cur.tree.w).map(u=>{const m=g.move(uci(u));g.undo();return m.san}),others=w.filter(x=>x!==first),o=$('more'),a=el('p'),l=el('a','Open the game on Chess.com');o.textContent='';o.hidden=false;$('skip').hidden=true;
+  if(others.length)o.append(el('p',and(others.slice(0,4))+(others.length>4?' and '+(others.length-4)+' more':'')+(others.length===1?' works':' work')+' too.'));
+  a.append(el('b','In the game you played '+cur.san+'. '),cur.spent!=null?'You spent '+Math.max(1,Math.round(cur.spent))+' s on it. ':'','It was move '+cur.move+'. ');l.href=cur.url;l.target='_blank';l.rel='noopener';a.append(l);o.append(a);
+}
+function end(){
+  const L=shown(),of=k=>L.filter(q=>S.done[q.id]===k).map(q=>q.id),again=[...of('x'),...of('p')],rest=L.filter(q=>!S.done[q.id]).map(q=>q.id);phase='end';cur=null;
+  $('wrap').hidden=$('nav').hidden=$('more').hidden=true;strip();
+  say(of('h').length+' of '+L.length+' found',[again.length?again.length+(again.length===1?' needs':' need')+' another go. Find one without help and it turns green.':rest.length?'':'You found every one. Leave them a week, then try again.',rest.length?rest.length+' skipped so far.':''].filter(Boolean),again.length||rest.length?'':'good');
+  const go=q=>()=>{S.queue=q;open(0)};
+  acts([...(again.length?[['Try those again',go(again),1]]:[]),...(rest.length?[['Play the skipped ones',go(rest),!again.length]]:[]),['Start again',()=>{for(const q of L)delete S.done[q.id];S.queue=null;S.seed=0;open(0)}]]);
+}
+/* Some apps that show web pages block links. If one doesn't open, offer its address to copy. */
+let linkTimer;
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('a[href^="http"]:not(.same)');if(!a)return;
+  let left=false;const gone=()=>{left=true};
+  addEventListener('blur',gone,{once:true});addEventListener('pagehide',gone,{once:true});document.addEventListener('visibilitychange',gone,{once:true});
+  clearTimeout(linkTimer);linkTimer=setTimeout(()=>{if(!left&&a.isConnected)copyBox(a)},1200);
+});
+function copyBox(a){
+  document.querySelectorAll('.copy').forEach(x=>x.remove());
+  const d=el('div',null,'copy'),i=el('input'),b=el('button','Copy');i.readOnly=true;i.value=a.href;i.id='link';i.setAttribute('aria-label','Link address');i.onfocus=()=>i.select();
+  b.onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(a.href);ok=true}catch{i.focus();i.setSelectionRange(0,a.href.length);try{ok=document.execCommand('copy')}catch{}}b.textContent=ok?'Copied':'Press and hold to copy'};
+  /* a viewer that drops new tabs may still allow this; _top never replaces the page inside a frame with an error */
+  const o=el('a','Open it in this window');o.href=a.href;o.target='_top';o.className='same';
+  d.append(el('span','Link didn’t open? Try this instead. Your progress is saved.'),o,el('span','Or copy it and paste it into your browser.'),i,b);a.after(d);
+}
+$('prev').onclick=()=>open(S.i-1);$('skip').onclick=()=>open(S.i+1);
+($('data')?Promise.resolve(JSON.parse($('data').textContent)):fetch('mates.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(d=>{
+  Q=d;$('ver').textContent=VERSION+' · '+Q.length+(Q.length===1?' puzzle':' puzzles')+', games to '+UPDATED;
+  if(!Q.length){for(const x of['wrap','nav','more','strip','which'])$(x).hidden=true;$('acts').textContent='';return say('No missed mates',['You haven’t missed a mate in 1, 2 or 3 in these games. If you do, it will appear here.'],'good')}
+  if(!Q.some(q=>S.on.includes(q.n)))S.on=[1,2,3];resume();
+}).catch(()=>say('The puzzles didn’t load',['Reload the page to try again.'],'bad'));
+}
+</script></body></html>
