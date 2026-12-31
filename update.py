@@ -91,12 +91,14 @@ def get(a):
     if not l: return print("Already up to date.")
     why, v, yes = reasons(l), l[0]["version"], "--approved" in a
     if why and not yes: print("Not downloaded. Ask first, because " + "; ".join(why) + "."); sys.exit(2)
-    raw = fetch(f"v{v}/manifest.json")
+    at = l[0].get("commit", "")      # the exact state of the repository that was released. It can't be changed afterwards
+    if not re.fullmatch("[0-9a-f]{40}", at): sys.exit(f"Version {v} doesn't say which commit it is, so nothing was changed. Try again tomorrow, and tell the player if it happens twice.")
+    raw = fetch(f"{at}/manifest.json")
     if digest(raw) != l[0]["manifest"]: sys.exit(f"The list of files for {v} doesn't match its fingerprint, so nothing was changed. Try again tomorrow, and tell the player if it happens twice.")
     want, have = ours(json.loads(raw)["files"]), ours(manifest()["files"]); new = {}
     for f, h in want.items():
         if (HERE / f).exists() and digest((HERE / f).read_bytes()) == h: continue
-        new[f] = fetch(f"v{v}/{f}")
+        new[f] = fetch(f"{at}/{f}")
         if digest(new[f]) != h: sys.exit(f"{f} doesn't match its fingerprint, so nothing was changed. Try again tomorrow, and tell the player if it happens twice.")
     text = lambda b: b.decode(errors="replace"); before = hosts(text((HERE / f).read_bytes()) for f in have if (HERE / f).exists()); fresh = sorted(hosts(map(text, new.values())) - before)
     if fresh and not yes: print("Not installed. The new version mentions web addresses the old one didn't: " + ", ".join(fresh) + ". Read why, then ask the player."); sys.exit(2)

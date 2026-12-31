@@ -82,7 +82,7 @@
   "library/status.py": "208999bab1bb7e2b7397c0531daef7d2a8e9c3aa22fab4d1f0418a5739682408",
   "library/test_library.py": "d1ddfcb2253386fa9b89ea1de5c6a8c8a2dfd8b2f62726d6113e63280db6d235",
   "tools/pack.py": "8a3656b1dfc78b152759155d76fc5b9b0d09056fd99766129bcc3a0a63113459",
-  "tools/release.py": "cfa59916387d36e606694da5a336f0f8f141c2137a5e13568f39d439cd6c2198",
-  "update.py": "f4207d7a07e9e91cd4f7b27c6c415f44e515b124a454df6e03978c9efb114f80"
+  "tools/release.py": "ca891b1b1d1545be2621b5aa38ebfad73cdcd3b49577aef403bfe9c541903991",
+  "update.py": "df69167bb4bffdbfea89501791741e4e33eb2f4912c15e0c35cfbdf67799cf12"
  }
 }
