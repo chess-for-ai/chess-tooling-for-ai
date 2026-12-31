@@ -20,7 +20,8 @@
      "A new default set of chess pieces."
     ]
    },
-   "manifest": "b819e8b4118cd18fac4b3e8e33a54d29ab1ad7fb593d4b333297d013847afbf1"
+   "manifest": "5ad8c58fe70a132aea704793200a50e3879cfc0a18e75824411a31b16f1016bb",
+   "commit": "2cbf9b30d52f01f0c0cc31f3f7af7aca6d23813a"
   }
  ]
 }
