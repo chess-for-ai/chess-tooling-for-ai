@@ -58,6 +58,7 @@ What we have found out about hosts, so you don't have to:
 | No workers, no WebAssembly | Muse Spaces | The plain JavaScript Stockfish, about ten times slower |
 | No scripts inside the page | Strict hosts | Keep each script in its own file, and don't use eval |
 | Little or no saved storage | Some in-app viewers | Save only progress, then read it back to be sure |
+| Everything goes through a bundler | Some agents' own builders | Put the engine's bytes and its script inside the page. One without the other doesn't start |
 | 2 GB of memory refused | iPhones | Lower the engine's limit (`less_memory` in `build.py`) |
 | New tabs blocked | Pages shown inside an app | Offer to open the link in the same window, with a Copy button |
 | A page can't send you anything | Many hosts | Send only when the player taps, and say so if it fails |

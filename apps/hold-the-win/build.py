@@ -9,7 +9,7 @@ Files already in site/ are not downloaded again."""
 import base64, hashlib, os, pathlib, subprocess, sys, tarfile, urllib.request
 import make_positions
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 SETTINGS = ["CHESS_COACH_DB", "CHESS_COACH_USERNAME", "CHESS_COACH_STOCKFISH"]
 NPM = "https://registry.npmjs.org/"
 FILES = {  # package file: (place in site/, sha256)

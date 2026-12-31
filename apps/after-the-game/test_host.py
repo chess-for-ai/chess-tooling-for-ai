@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Runs the built site under the rules a strict host sets: no workers, no eval, no scripts inside the page, 16 KB of storage, and then no WebAssembly either. About four minutes.
 usage: python3 test_host.py [webkit]    webkit is close to an iPhone, if Playwright can install it"""
-import functools, http.server, json, sys, threading
+import functools, http.server, json, pathlib, re, sys, threading
 from playwright.sync_api import sync_playwright
 
 RULES = "default-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'"
@@ -56,4 +56,19 @@ with sync_playwright() as p:
             g.wait_for_timeout(200)
         check("and Play on gets going", "They play" in g.inner_text("#say") or "our move" in g.inner_text("#say"), g.inner_text("#say"))
     g = visit(RULES.replace(" 'wasm-unsafe-eval'", "")); g.route("**/engine/*", lambda r: r.abort()); paste(g); check("when nothing is allowed, the message says what was tried", "Tried" in g.inner_text("#err") and "connection" not in g.inner_text("#err"), g.inner_text("#err"))
+    # a host that bundles the page can put the engine's bytes inside and forget its script. Every other way is still tried, and the message names what is missing
+    whole = pathlib.Path("after-the-game.html").read_text(); half = re.sub(r'<script type="text/plain" id="sfjs">.*?</script>', "", whole, count=1, flags=re.S); torn = whole.replace('id="wasm">', 'id="wasm">!', 1)
+    OWN = "window.engineFactory = async bytes => { window.given = bytes.length; const o = {terminate() {}, postMessage(t) { setTimeout(() => t === 'uci' && o.onmessage({data: 'uciok'}), 5) }}; return o }"
+    def start(page, init="", files=()):
+        g = browser.new_context().new_page(); g.add_init_script(init or "0")
+        def answer(r):
+            name = r.request.url.split("host.test/")[-1]
+            r.fulfill(body=page, content_type="text/html") if name == "page" else r.fulfill(body=pathlib.Path("site", name).read_text(), content_type="text/javascript") if name in files else r.fulfill(status=404)
+        g.route("**/*", answer); g.goto("https://host.test/page"); return g.evaluate("() => load().then(() => window.given ? 'host' : 'started', e => fault(e).join(' '))")
+    if 'id="sfjs">' in whole:
+        r = start(whole); check("the one-file page starts its engine", r == "started", r)
+        r = start(half); check("a missing engine script is named", "(#sfjs): missing" in r and "It stopped" not in r, r)
+        r = start(half, OWN); check("and the host's own engine is still used", r == "host", r)
+        r = start(half, files=["engine/stockfish.js"]); check("and so is a script served as a file", r == "started", r)
+        r = start(torn); check("engine bytes that can't be read are named", "(#wasm): can’t be read" in r, r)
 print(len(bad), "failed"); sys.exit(bool(bad))

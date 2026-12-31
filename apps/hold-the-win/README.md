@@ -1,6 +1,6 @@
 # Hold the win
 
-**Version 1.5.0** · 31 December 2026
+**Version 1.5.1** · 31 December 2026
 
 Hold the win is a chess trainer made from the player's own thrown wins. Each puzzle is the exact position where a won game was lost in one move. The player finds a move that keeps the win, thinks about the opponent's reply before it counts, and can then play the line on against Stockfish.
 
@@ -89,7 +89,7 @@ This guide is written for any AI. You know how your system publishes a page, so 
 - *Links to other sites blocked:* this is common when a page is shown inside an app. If your host has its own way to open a web link, use it for the Chess.com and Lichess links. Links ask for a new tab, and some viewers drop those without an error; if you control the viewer, let it pass web links to the phone. If you can do neither, leave the links as they are: when one fails to open, the page offers to open it in the same window, and shows its address with a Copy button. Test this inside the app the player uses, not in a normal browser. On a phone with the Chess.com app, a working link opens the game in that app.
 - *Workers blocked:* nothing to do. The page notices and runs the engine on itself. The answers are the same, but the page can't move while it thinks, so each search is kept to a second.
 - *WebAssembly blocked:* nothing to do in `site/`. The page uses `engine/stockfish-asm.js`, the same Stockfish compiled to plain JavaScript. It is about ten times slower, so it looks less far ahead. For a host that takes one file, build with `--plain-js`.
-- *Everything has to go through a bundler:* to load the engine your own way, set `window.engineFactory` before the page's script runs. It is a function that returns a promise of something that behaves like a worker: `postMessage(text)`, `onmessage({data: line})` and `terminate()`. It is given the engine's bytes.
+- *Everything has to go through a bundler:* **putting the engine inside the page needs two pieces, not one:** its bytes, as base64 in `<script type="text/plain" id="wasm">`, and its script, `engine/stockfish.js`, in `<script type="text/plain" id="sfjs">`. The simplest way is to copy both from `hold-the-win.html`, which already has them. With the bytes alone, the page can only start if it can load `engine/stockfish.js` as a file or you supply the engine yourself. To load the engine your own way, set `window.engineFactory` before the page's script runs. It is a function that returns a promise of something that behaves like a worker: `postMessage(text)`, `onmessage({data: line})` and `terminate()`. It is given the engine's bytes.
 
 ## 2. What it does
 

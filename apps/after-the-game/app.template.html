@@ -95,7 +95,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;co
 <script src="explain.js"></script>
 <script>
 {
-const VERSION='2.7.0',KEY='after-the-game-v1',$=i=>document.getElementById(i),T=Tactics;
+const VERSION='2.7.1',KEY='after-the-game-v1',$=i=>document.getElementById(i),T=Tactics;
 const NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
 let S={games:[],me:''},G=null,p=0,mode='step',sel=null,L=null,run=0,tried=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.games)S=s}catch{}
@@ -151,7 +151,7 @@ const greet=w=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('did not an
 /* the engine's own script, loaded as a script and not in a worker. Needs no eval and no blob */
 async function onPage(bytes,file='engine/stockfish.js',id='sfjs'){
   const tag=document.createElement('script'),own=$(id);
-  await new Promise((ok,no)=>{tag.onload=ok;tag.onerror=()=>no(Error('refused'));if(own)tag.textContent=own.textContent;else tag.src=file;document.head.append(tag);if(own)ok()});
+  await new Promise((ok,no)=>{tag.onload=ok;tag.onerror=()=>no(Error(file+' couldn’t be loaded'));if(own)tag.textContent=own.textContent;else tag.src=file;document.head.append(tag);if(own)ok()});
   if(!tag._exports)throw Error('refused');const api={onmessage:null,terminate(){}},say=l=>api.onmessage&&api.onmessage({data:l});
   const short=x=>Error(String(x&&x.message||x).replace(/^Aborted\(|\)?\.? Build with -sASSERTIONS.*$/g,'').slice(0,120));
   const mod=await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('did not answer in time')),25000),end=f=>x=>{clearTimeout(t);f(x)};tag._exports({INITIAL_MEMORY:33554432,wasmBinary:bytes,listener:say,locateFile:f=>f,onAbort:end(x=>no(short(x)))}).then(end(ok),end(x=>no(short(x))))});while(mod._isReady&&!mod._isReady())await new Promise(ok=>setTimeout(ok,10));
@@ -164,7 +164,7 @@ function load(){return engine||(engine=(async()=>{
   tried1=[];const rung=async(name,f)=>{try{wk=await f();return true}catch(e){tried1.push(name+': '+(e&&e.message||'refused'));return false}};
   let bytes=null,local,net=0;const fast=canWasm();
   if(!fast)tried1.push('WebAssembly: refused');
-  else if($('wasm')){const t=atob($('wasm').textContent.trim());bytes=new Uint8Array(t.length);for(let i=0;i<t.length;i++)bytes[i]=t.charCodeAt(i)}
+  else if($('wasm')){try{const t=atob($('wasm').textContent.trim());bytes=new Uint8Array(t.length);for(let i=0;i<t.length;i++)bytes[i]=t.charCodeAt(i)}catch{bytes=null;tried1.push('the engine inside the page (#wasm): can’t be read')}}
   else if(!$('sfasm')){
     try{
       const r=await fetch(new URL('engine/stockfish.wasm',document.baseURI).href);if(!r.ok)throw 0;const parts=[];
@@ -175,7 +175,8 @@ function load(){return engine||(engine=(async()=>{
   if(bytes){
     const works=await canWork();if(!works)tried1.push('a small test worker: refused');
     if($('wasm')){
-      if(works){
+      if(!$('sfjs'))tried1.push('the engine’s script inside the page (#sfjs): missing');      /* a host that bundles the page can leave it out. The ways below may still work */
+      else if(works){
         const give='{const t=atob("'+$('wasm').textContent.trim()+'"),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);self.fetch=async()=>new Response(b,{headers:{"Content-Type":"application/wasm"}})}\n';
         const js=URL.createObjectURL(new Blob([give,$('sfjs').textContent],{type:'text/javascript'}));spare=()=>boot('stockfish.wasm',js);if(await rung('a background worker',spare))return}
     }else{
@@ -190,9 +191,9 @@ function load(){return engine||(engine=(async()=>{
   if(await rung('the engine in plain JavaScript',()=>onPage(new Uint8Array(8),'engine/stockfish-asm.js','sfasm')))return;
   if(net){solo=false;throw Object.assign(Error('download'),{net:1})}
   solo=false;throw Error('start');
-})().catch(e=>{engine=null;got=0;throw e}))}
+})().catch(e=>{engine=null;got=0;if(!tried1.length&&!e.net)tried1.push('starting it: '+(e&&e.message||'refused'));throw e}))}
 /* why it didn't load, in words that can be acted on. A screenshot of it should be enough to find the cause */
-const noEngine=e=>e&&e.net?'The engine file couldn’t be downloaded. Check your connection and try again.'+(tried1.length>2?' Tried '+tried1.join('; ')+'.':''):tried1.length?'This page isn’t allowed to run it here. Tried '+tried1.join('; ')+'.':'It stopped. Try again.';
+const noEngine=e=>e&&e.net?'The engine file couldn’t be downloaded. Check your connection and try again.'+(tried1.length>2?' Tried '+tried1.join('; ')+'.':''):tried1.length?'It couldn’t start on this page. Tried '+tried1.join('; ')+'.':'It stopped. Try again.';
 /* what to show when it fails, and get ready for another go */
 function fault(e){const died=wk&&wk.dead||/engine stopped/.test(e&&e.message||'');if(died){engine=null;wk=null;got=0}return died?['The chess engine stopped','Try again to restart it.']:['The chess engine didn’t load',noEngine(e)]}
 /* one Stockfish: one search at a time. w is the win chance for the side to move, mate is moves to mate (minus if it is being mated) */
