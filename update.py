@@ -100,7 +100,7 @@ def get(a):
         if (HERE / f).exists() and digest((HERE / f).read_bytes()) == h: continue
         new[f] = fetch(f"{at}/{f}")
         if digest(new[f]) != h: sys.exit(f"{f} doesn't match its fingerprint, so nothing was changed. Try again tomorrow, and tell the player if it happens twice.")
-    text = lambda b: b.decode(errors="replace"); before = hosts(text((HERE / f).read_bytes()) for f in have if (HERE / f).exists()); fresh = sorted(hosts(map(text, new.values())) - before)
+    text = lambda b: b.decode(errors="replace"); before = hosts(text((HERE / f).read_bytes()) for f in have if (HERE / f).exists() and not f.endswith(".db")); fresh = sorted(hosts(text(b) for f, b in new.items() if not f.endswith(".db")) - before)      # a database is data: nothing in it is ever contacted
     if fresh and not yes: print("Not installed. The new version mentions web addresses the old one didn't: " + ", ".join(fresh) + ". Read why, then ask the player."); sys.exit(2)
     # keep everything that is about to change, then change it
     gone = [f for f in have if f not in want and (HERE / f).exists()]; kept = [f for f in new if (HERE / f).exists()] + gone + ["manifest.json"]; sites = [p for p in state().get("after", {}) if (HERE / PLACES[p] / "site").exists()]
