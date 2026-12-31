@@ -1,6 +1,17 @@
 {
  "releases": [
   {
+   "version": "1.0.1",
+   "date": "2026-12-31",
+   "new": {
+    "library": [
+     "Setting up from the single file now works. It had left out the sample games that the library's own test needs."
+    ]
+   },
+   "manifest": "7f3701ba64b6034e2ae11d01e76d6f82d2f0a4c0db82b6cbd2f064bb91bcfa85",
+   "commit": "f52a133da694a281659891378fe67ca5b8aaf612"
+  },
+  {
    "version": "1.0.0",
    "date": "2026-12-31",
    "new": {
