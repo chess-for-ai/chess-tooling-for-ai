@@ -1,6 +1,28 @@
 {
  "releases": [
   {
+   "version": "1.0.3",
+   "date": "2026-12-31",
+   "new": {
+    "after-the-game": [
+     "If the chess engine can't start, the app tries every other way it has, then says exactly what is missing."
+    ],
+    "hold-the-win": [
+     "If the chess engine can't start, the app tries every other way it has, then says exactly what is missing."
+    ]
+   },
+   "agent": {
+    "after-the-game": [
+     "If your system bundles the page: put the engine's bytes (#wasm) and its script (#sfjs) inside, not just one. See 'If your system has limits'."
+    ],
+    "hold-the-win": [
+     "If your system bundles the page: put the engine's bytes (#wasm) and its script (#sfjs) inside, not just one. See 'If your system has limits'."
+    ]
+   },
+   "manifest": "2182d5be9f166506bc7bab67dff19aa7af30c74309451d67b3bef9cf44813ae4",
+   "commit": "b33f8148615d9e448ef78b6701cb77ddb36e334e"
+  },
+  {
    "version": "1.0.2",
    "date": "2026-12-31",
    "new": {
