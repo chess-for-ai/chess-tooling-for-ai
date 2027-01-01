@@ -48,6 +48,19 @@ The checks in [`apps/after-the-game/`](../apps/after-the-game) can be used on th
 
 Two lessons from testing them: a true fact can still be the wrong reason, because the same thing may be true of a good move. And if a sentence would fit any game, cut it.
 
+## Keep their place
+
+Anything with more than one challenge should remember what the player has done. Losing it once is enough to stop someone coming back.
+
+- **Save each result under its game and move,** not its place in the list. New games then don't disturb old results.
+- **Shuffle once, then keep that order** between visits. Games in date order give answers away, and a new order on every visit loses their place.
+- **When they come back, offer Carry on or Start again.** Carry on goes to the next one they haven't tried. Start again clears the results and shuffles.
+- **Save in the browser, and through `window.progressStore` if the host has one.** The three apps use the same two functions, `load(app)` and `save(app, text)`, so one `host.js` does for everything. Pick a new `app` name for yours. [Hold the win's guide](https://github.com/chess-for-ai/chess-tooling-for-ai/blob/main/apps/hold-the-win/README.md#keeping-the-players-progress) has the code.
+- **Never save before you have read.** If the saved copy is slow to load, a page that starts fresh will replace it with nothing. Read it first, and join the two if the player has already started.
+- **If nothing can be saved, say so on the page.**
+
+You can copy all of this from [`apps/find-the-mate/index.template.html`](https://github.com/chess-for-ai/chess-tooling-for-ai/blob/main/apps/find-the-mate/index.template.html): `restore`, `push`, `save`, `shuffle` and `welcome`.
+
 ## Where the page will live
 
 What we have found out about hosts, so you don't have to:
@@ -57,7 +70,7 @@ What we have found out about hosts, so you don't have to:
 | Only one page, no other files | Muse Spaces | Put everything in one HTML file |
 | No workers, no WebAssembly | Muse Spaces | The plain JavaScript Stockfish, about ten times slower |
 | No scripts inside the page | Strict hosts | Keep each script in its own file, and don't use eval |
-| Little or no saved storage | Some in-app viewers | Save only progress, then read it back to be sure |
+| Little or no saved storage | Muse Spaces, and some in-app viewers | Save only progress, read it back to be sure, and keep it on the AI's side through `progressStore` |
 | Everything goes through a bundler | Some agents' own builders | Put the engine's bytes and its script inside the page. One without the other doesn't start |
 | 2 GB of memory refused | iPhones | Lower the engine's limit (`less_memory` in `build.py`) |
 | New tabs blocked | Pages shown inside an app | Offer to open the link in the same window, with a Copy button |
@@ -74,7 +87,7 @@ You may not need a page at all. A position and a question in the chat is an expe
 3. A second good move is accepted, not marked wrong.
 4. It says something sensible when there is nothing to show yet, such as a player with three games.
 5. It works from Black's side, with the board turned round and the scores the right way up.
-6. It works on their phone, not only in your preview.
+6. It works on their phone, not only in your preview. They do one challenge, close the page completely and open it again, and it is still done. Previews often forget, so your own test doesn't settle this.
 7. It never says why a move was bad unless code has shown it on the board.
 8. It changes nothing in the library.
 9. The player knows who else can open it, because their games and opponents' names are in it.

@@ -1,5 +1,5 @@
 {
- "version": "1.1.2",
+ "version": "1.1.3",
  "files": {
   "CREDITS.md": "fd671dfd625d6aa8b2dfdbf6795044955145ec86c977d45b1f4721bd553ea4df",
   "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
@@ -33,7 +33,7 @@
   "apps/hold-the-win/make_pieces.py": "9f723ad6ad1d5769fa0308952c6461b0706dd93c2ab7bc5f2e585ccebeae195f",
   "apps/hold-the-win/make_positions.py": "37119d33fa0aeecf4ab907927998e970a9b1d5e999bbdb1e6f96f0b4da55068c",
   "apps/hold-the-win/tactics.js": "fefcaa3899246235bb5c44d3d8562e2778b4fed849ef26c06669247cbbcc5519",
-  "build-your-own/README.md": "0b92dedf3ab18c2a39c312f246345d20ca7ddf56c7f812fd1d9e362d278c4637",
+  "build-your-own/README.md": "89ece970dd46742d14a0fe8dc897fea5b1539f63d5cc427823e52808798c2262",
   "build-your-own/example.py": "8d4823872d6f51ce48387be4384c1e7fe352331c680f0609d9efe307afa3caf3",
   "coach/GROUND-TRUTH.md": "1c78b1d6dfb23b231b5854706f32818f15f52c9dcea37136043bd698530f4905",
   "coach/README.md": "8c3e8cc77d06423887834969875032ce8f61539a940497fb3b49498e02f98688",
