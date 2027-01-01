@@ -9,7 +9,7 @@ apps={'hold-the-win':'hold-the-win-v1','find-the-mate':'find-the-mate-v1'}
 with sync_playwright() as pw:
     b=pw.chromium.launch()
     for i,(a,key) in enumerate(apps.items()):
-        port=8190+i; s=subprocess.Popen([sys.executable,'-m','http.server',str(port),'-d',f'{C}/apps/{a}/site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1); u=f'http://127.0.0.1:{port}/'
+        port=8190+i; s=subprocess.Popen([sys.executable,'-m','http.server',str(port),'-d',f'{C}/apps/{a}/site'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1); here='127.0.0.1'; u=f'http://{here}:{port}/'
         def page(store=None,block=False):
             c=b.new_context(viewport={'width':390,'height':844}); c.route('**/fonts.g*/**',lambda r:r.abort()); g=c.new_page(); g.errs=[]; g.on('pageerror',lambda e:g.errs.append(str(e)))
             if block: c.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw Error('no')}})")
