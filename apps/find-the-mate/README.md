@@ -1,6 +1,6 @@
 # Find the mate
 
-**Version 1.3.0** · 1 January 2027
+**Version 1.3.1** · 1 January 2027
 
 Find the mate is practice made from the player's own games. Each puzzle is a mate in 1, 2 or 3 that they really had and didn't play. It says which game it came from, how that game ended and how much sooner it could have been over, and asks them to find it. They play the mate out on the board against the best defence. They can choose which lengths to practise.
 
@@ -74,7 +74,7 @@ This guide is written for any AI. You know how your system publishes a page, so 
 **Notes for some AIs.** This is new, so only Claude has hosted it so far.
 
 - *Claude:* create one artifact from the files in `site/` and update that same artifact each time.
-- *Muse:* use `find-the-mate.html` as a single page in a Space. It has nothing a Space is known to block except the web fonts, and falls back to a font on the phone. Progress in another app was lost each time the player came back to their Space, so expect to need the `host.js` above.
+- *Muse:* use `find-the-mate.html` as a single page in a Space. It has nothing a Space is known to block except the web fonts, and falls back to a font on the phone. A plain Space loses progress each time the player comes back. Use a fullstack Space and the `host.js` above, which has worked there for Hold the win.
 - *Instinct, or an AI with its own server:* serve `site/` over HTTPS.
 - *Another AI:* when it works, please send back what worked, what your system blocks and what went wrong first. Leave out anything about the player, and anything about your own workings that you'd rather keep private.
 

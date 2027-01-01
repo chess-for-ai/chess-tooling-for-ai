@@ -1,6 +1,6 @@
 # Hold the win
 
-**Version 1.6.0** · 1 January 2027
+**Version 1.6.1** · 1 January 2027
 
 Hold the win is a chess trainer made from the player's own thrown wins. Each puzzle is the exact position where a won game was lost in one move. The player finds a move that keeps the win, thinks about the opponent's reply before it counts, and can then play the line on against Stockfish.
 
@@ -87,14 +87,31 @@ window.progressStore = {
 
 `app` is `hold-the-win`. Find the mate and After the game use the same two functions, so one file does for all three. `text` is one short piece of JSON: keep it exactly as it is, and replace the old one each time. The page still saves in the browser as well, and uses whichever is newer. If other people can open the page, keep a separate copy for each person. Updates leave `host.js` alone.
 
-If neither place can keep it, the page says so.
+If neither place can keep it, the page says so. If your copy can't be read when the page opens, the page doesn't save over it. It tries again, then joins the two.
+
+**Judge saving on the player's own phone, not in your own browser.** Previews and test browsers often keep nothing, even where the real page does. Don't switch saving off because your own test failed.
+
+*If the page runs in a frame inside your app,* `host.js` may not be able to call your server itself. It can ask the surrounding app instead. This is how it was done on Muse:
+
+```js
+let n = 0; const waiting = {};
+addEventListener('message', e => { const m = e.data, w = e.source === parent && m && m.kind === 'progress-store-reply' && waiting[m.id]; if (w) { delete waiting[m.id]; m.error ? w.no(Error(m.error)) : w.ok(m.text ?? null) } });
+const ask = (op, app, text) => new Promise((ok, no) => {
+  if (parent === window) return no(Error('nothing around this page'));
+  const id = ++n; waiting[id] = {ok, no}; parent.postMessage({kind: 'progress-store', id, op, app, text}, '*');
+  setTimeout(() => { delete waiting[id]; no(Error('no answer')) }, 15000);
+});
+window.progressStore = {load: app => ask('load', app), save: (app, text) => ask('save', app, text)};
+```
+
+The surrounding app listens for `progress-store`, checks that `event.source` is this page's frame, calls the server, and sends back `{kind: 'progress-store-reply', id, text}`, or `error` in place of `text`.
 
 **What we know about some AIs,** from December 2026. Your own system comes first where it differs.
 
 - *An AI with its own server:* serve `site/` over HTTPS. Everything works as written.
 - *Claude:* create one artifact from the files in `site/`, keeping their paths, and update that same artifact each time. This has worked.
-- *Muse:* a Space takes a single page and blocks workers, WebAssembly and downloads. Build with `build.py --plain-js` and use `hold-the-win.html`. The page pauses for about a second while it thinks. This works in a published Space: Stockfish replied within a couple of seconds. **A player lost their progress each time they came back,** so use a fullstack Space and keep it on your side, as above. Ask the Space builder for two actions, `saveProgress({app: string, text: string})`, which keeps one row for each app, and `loadProgress({app: string})`, which returns its text, and call them from `host.js`. This hasn't been tried yet, so test it with the player.
-- *Instinct:* it builds there. Hosting hasn't been tried. For After the game, its system bundled the scripts and supplied the engine through `window.engineFactory`, so expect the same here.
+- *Muse:* a Space takes a single page and blocks workers, WebAssembly and downloads. Build with `build.py --plain-js` and use `hold-the-win.html`. The page pauses for about a second while it thinks. This works in a published Space: Stockfish replied within a couple of seconds. A plain Space loses the player's progress each time they come back, so use a fullstack Space. Two server actions, `saveProgress({app, text})`, which keeps one row for each app, and `loadProgress({app})`, which returns its text, are called through the surrounding Space as shown above. **This has worked for a player.**
+- *Instinct:* building and hosting have worked. Its system bundles the scripts, so `progressStore` is put into the bundle instead of a `host.js`, and it saves through the system's own store on the player's device. **Progress has been kept between visits on a player's phone.** It isn't kept in Instinct's own test browser, which once led it to switch saving off by mistake. The engine is supplied through `window.engineFactory`.
 - *Another AI:* when it works, please send back what worked, what your system blocks and what went wrong first. Leave out anything about the player, and anything about your own workings that you'd rather keep private.
 
 ### If your system has limits

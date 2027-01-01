@@ -67,17 +67,25 @@ const VERSION='@@VERSION@@',UPDATED='@@UPDATED@@';
 const $=i=>document.getElementById(i),KEY='hold-the-win-v1';
 let Q=[],S={done:{},queue:null,i:0},cur,phase,sel,mv,failed,P=null,run=0;
 /* ---------- progress. It is kept in this browser, and also by the host if host.js gives the page a progressStore: {load(app), save(app, text)}. The newer one counts ---------- */
-const APP='hold-the-win',host=window.progressStore;let kept=true,saving=null,hostOk=!!host;
+const APP='hold-the-win',host=window.progressStore;let kept=true,saving=null,hostOk=!!host,met=!host;      /* met: the host's copy has been seen. Until then nothing is saved over it */
 const local=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s&&s.done?s:null}catch{return null}};
 const save=()=>{
   S.t=Date.now();const t=JSON.stringify(S);try{localStorage.setItem(KEY,t);kept=localStorage.getItem(KEY)===t}catch{kept=false}
-  if(host){clearTimeout(saving);saving=setTimeout(()=>Promise.resolve().then(()=>host.save(APP,t)).then(()=>{hostOk=true;note()},()=>{hostOk=false;note()}),300)}
+  if(host){clearTimeout(saving);saving=setTimeout(push,300)}
   note();
 };
 const note=()=>{$('lost').hidden=kept||hostOk};
+const askHost=ms=>Promise.race([Promise.resolve().then(()=>host.load(APP)),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),ms))]).then(x=>{const s=x?typeof x==='string'?JSON.parse(x):x:null;met=true;return s&&s.done?s:null});
+async function push(){
+  try{
+    if(!met){const far=await askHost(20000);if(far){S.done={...far.done,...S.done};try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}if(cur&&phase!=='play')strip()}}      /* it couldn't be read when the page opened: join the two, so that neither is lost */
+    await host.save(APP,JSON.stringify(S));hostOk=true;
+  }catch{hostOk=false}
+  note();
+}
 async function restore(){
   const own=local();let far=null;
-  if(host)try{const x=await Promise.race([host.load(APP),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),6000))]);far=x?typeof x==='string'?JSON.parse(x):x:null;if(!far||!far.done)far=null}catch{hostOk=false}
+  if(host)try{far=await askHost(6000)}catch{hostOk=false}
   const s=own&&far?((far.t||0)>(own.t||0)?far:own):own||far;if(s)S={queue:null,i:0,...s};
 }
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
@@ -321,7 +329,7 @@ function end(){
   const go=q=>()=>{S.queue=q;open(0)};
   acts([...(miss.length?[['Replay the missed ones',go(miss),1]]:[]),...(left.length?[['Play the skipped ones',go(left),!miss.length]]:[]),['Start again',reset]]);
 }
-function reset(){S={done:{},queue:null,i:0};shuffle();save();open(0)}
+function reset(){met=true;S={done:{},queue:null,i:0};shuffle();save();open(0)}
 /* carry on where they were, or at the first one not tried */
 function carryOn(){const L=list(),at=L.findIndex(q=>q.id===S.at),later=L.findIndex((q,i)=>i>at&&!S.done[q.id]),next=later>=0?later:L.findIndex(q=>!S.done[q.id]);if(at>=0&&(S.queue||!S.done[S.at]))return open(at);open(next<0?L.length:next)}
 function welcome(){

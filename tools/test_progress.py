@@ -25,6 +25,11 @@ with sync_playwright() as pw:
         g.reload(); g.click('button:has-text("Start again")'); ok(a+': start again clears and shuffles',ids(g)['done']=={} and ids(g)['seed']!=seed); ok(a+': no errors',not g.errs,g.errs); g.context.close()
         # the host keeps it, and the browser forgets
         st={}; g=page(st); g.wait_for_timeout(500); ok(a+': the host gets it',a in st); z=json.loads(st[a]); z['done'][z['at']]='h'; z['t']+=10; st[a]=json.dumps(z); g.context.close(); g=page(st); ok(a+': back from the host in a new browser','Welcome' in g.inner_text('#say')); ok(a+': and nothing is said about losing it',not g.is_visible('#lost')); g.context.close()
+        # the host's copy can't be read when the page opens: it must not be replaced by an empty one
+        for how,wait in (('fails',3000),('is slow',11000)):
+            st[a]=json.dumps(z); c=b.new_context(viewport={'width':390,'height':844}); c.route('**/fonts.g*/**',lambda r:r.abort()); g=c.new_page(); c.expose_function('pySave',lambda x,t:st.__setitem__(x,t)); c.expose_function('pyLoad',lambda x:st.get(x))
+            c.add_init_script("let n=0;window.progressStore={load:async a=>{if(!n++)"+("throw Error('no')" if how=='fails' else "await new Promise(r=>setTimeout(r,9000))")+";return pyLoad(a)},save:(a,t)=>pySave(a,t)}"); g.goto(u); g.wait_for_selector('#board button'); g.click('#skip'); g.wait_for_timeout(wait)
+            ok(f"{a}: when the host {how} at first, its copy is kept and joined",z['at'] in json.loads(st[a])['done'] and '1' in g.inner_text('#count'),[st[a][:200],g.inner_text('#count')]); c.close()
         g=page({},block=True); g.wait_for_timeout(500); ok(a+': host only is fine too',not g.is_visible('#lost')); g.context.close()
         g=page(block=True); g.wait_for_timeout(500); ok(a+': says so when nothing can be saved',g.is_visible('#lost')); ok(a+': still works',g.locator('#board button').count()==64 and not g.errs,g.errs); g.context.close(); s.kill()
 print(bad,'failed'); sys.exit(bad>0)

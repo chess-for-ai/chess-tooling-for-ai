@@ -1,6 +1,6 @@
 # After the game
 
-**Version 2.8.0** · 1 January 2027
+**Version 2.8.1** · 1 January 2027
 
 After the game is a chess review for the player, prepared by their AI coach. When a game finishes, the coach's pipeline scores it with Stockfish, the coach explains the mistakes, code checks what it says, and the player gets a link. They open a finished review, step through it on the board, and retry the moves that cost them something.
 

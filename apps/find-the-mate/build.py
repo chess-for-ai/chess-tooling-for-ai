@@ -8,7 +8,7 @@ A second run reuses the puzzles it already worked out, so it is much quicker."""
 import hashlib, os, pathlib, subprocess, sys, tarfile, urllib.request
 import make_mates
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 SETTINGS = ["CHESS_COACH_DB", "CHESS_COACH_USERNAME", "CHESS_COACH_STOCKFISH"]
 CHESS = ("https://registry.npmjs.org/chess.js/-/chess.js-0.10.3.tgz", "package/chess.js", "1a6803b787dc4a6f71aabdd0b010cee7bf0fc70ce032f5ed8d7738684d431bfc")
 

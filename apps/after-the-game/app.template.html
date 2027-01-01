@@ -95,7 +95,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;co
 <script src="explain.js"></script>
 <script>
 {
-const VERSION='2.8.0',KEY='after-the-game-v1',$=i=>document.getElementById(i),T=Tactics;
+const VERSION='2.8.1',KEY='after-the-game-v1',$=i=>document.getElementById(i),T=Tactics;
 const NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'},{lst,isMate,verb,count,did,clause,numbered,pawnsOnly,reason,why}=Words;
 let S={games:[],me:''},G=null,p=0,mode='step',sel=null,L=null,run=0,tried=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.games)S=s}catch{}
@@ -104,12 +104,16 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.games)S=s}catch{}
 const mark=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return((a^b>>>15)>>>0).toString(36)+((b^a>>>13)>>>0).toString(36)};
 const moved=g=>!!(g.finished||g.seen||Object.keys(g.done||{}).length),slim=g=>g.whyV?{h:mark(g.id),slim:1,...(Object.keys(g.done||{}).length?{done:g.done}:{}),...(g.finished?{finished:true}:{}),...(g.seen?{seen:true}:{})}:g;
 /* the host can keep the player's progress too, if host.js gives the page a progressStore: {load(app), save(app, text)}. It gets the short version, without the reviews themselves. The newer one counts */
-const store=window.progressStore;let saving=null;
-const keepAway=()=>{if(!store)return;clearTimeout(saving);saving=setTimeout(()=>{const t=JSON.stringify({...S,games:S.games.filter(g=>!g.whyV||moved(g)).map(slim)});Promise.resolve().then(()=>store.save('after-the-game',t)).catch(()=>{})},300)};
-async function fetchAway(){
-  if(!store)return;const x=await Promise.race([store.load('after-the-game'),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),6000))]),o=x&&(typeof x==='string'?JSON.parse(x):x);
-  if(o&&Array.isArray(o.games)&&(o.t||0)>(S.t||0)){const own=S.games.filter(g=>!g.slim&&!o.games.some(x=>x.h===mark(g.id)||x.id===g.id));S={...o,games:[...o.games,...own]}}
+const store=window.progressStore;let saving=null,met=false,held=[];      /* met: the host's copy has been seen. Until then nothing is saved over it */
+const keepAway=()=>{if(!store)return;clearTimeout(saving);saving=setTimeout(async()=>{try{if(!met)joinAway(await askAway(20000),true);await store.save('after-the-game',JSON.stringify({...S,games:[...S.games.filter(g=>!g.whyV||moved(g)).map(slim),...held]}))}catch{}},300)};
+const askAway=ms=>Promise.race([Promise.resolve().then(()=>store.load('after-the-game')),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),ms))]).then(x=>{const o=x&&(typeof x==='string'?JSON.parse(x):x);met=true;return o&&Array.isArray(o.games)?o:null});
+/* late: the page has been in use since, so the host's copy only fills in what is missing here */
+function joinAway(o,late){
+  if(!o)return;const same1=(a,b)=>a.id&&a.id===b.id||a.h&&b.id&&a.h===mark(b.id)||b.h&&a.id&&b.h===mark(a.id)||a.h&&a.h===b.h;
+  if(late){for(const x of o.games){const g=S.games.find(g=>same1(g,x));if(!g)(x.slim?held:S.games).push(x);else if(!moved(g)){for(const k of['done','finished','seen'])if(x[k])g[k]=x[k]}}return}
+  if((o.t||0)>(S.t||0))S={...o,games:[...o.games,...S.games.filter(g=>!g.slim&&!o.games.some(x=>same1(x,g)))]};
 }
+async function fetchAway(){if(store)joinAway(await askAway(6000))}
 const save=()=>{
   S.t=Date.now();keepAway();const put=o=>{try{const t=JSON.stringify(o);localStorage.setItem(KEY,t);return localStorage.getItem(KEY)===t}catch{return false}}      /* read back, because some storage cuts a long value short and says nothing */
    ,ids=new Set(S.games.map(g=>g.id)),small=l=>({...S,games:l,got:(S.got||[]).filter(x=>!ids.has(x)).slice(-20).map(x=>x.length>20?mark(x):x)});
@@ -1507,7 +1511,7 @@ async function collect(){
     else if((x.whyV||0)>(o.whyV||0)){for(const q of['a','why','ai','by','whyV','sum'])if(x[q]!=null)o[q]=x[q];changed=true;if(G&&G.id===o.id)again=o}
     if(!got.has(x.id)){got.add(x.id);fresh.push(o);changed=true}
   }
-  if(S.games.some(g=>g.slim)){S.games=S.games.filter(g=>!g.slim);changed=true}
+  if(S.games.some(g=>g.slim)){if(store)held=[...held,...S.games.filter(g=>g.slim)].slice(-200);S.games=S.games.filter(g=>!g.slim);changed=true}      /* not on the list today: the host keeps their progress in case they come back */
   if(changed){S.games=ordered(S.games,all);S.got=[...got].slice(-200);save();if(again&&!$('over').hidden)openRec(again)}
   return fresh;
 }
@@ -1519,7 +1523,7 @@ setInterval(()=>{if(!document.hidden&&!$('home').hidden&&!$('ready-json')&&waiti
 /* open on the main screen, or the example */
 (async()=>{
   try{await fetchAway()}catch{}
-  try{await collect()}catch{S.games=S.games.filter(g=>!g.slim)}      /* not saved, so progress is still there when the list can be read */
+  try{await collect()}catch{if(store)held=S.games.filter(g=>g.slim);S.games=S.games.filter(g=>!g.slim)}      /* not saved, so progress is still there when the list can be read */
   if(G)return;if(S.games.length||lib.length)return home();
   try{const r=await get('example.json');if(!G&&!S.games.length)openRec(r)}catch{if(!G)home()}
 })();
