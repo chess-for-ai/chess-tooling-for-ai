@@ -1,6 +1,46 @@
 {
  "releases": [
   {
+   "version": "1.1.0",
+   "date": "2027-01-01",
+   "new": {
+    "coach": [
+     "Send your coach a screenshot of a board, and it can read the position by measuring the picture instead of guessing by eye."
+    ],
+    "after-the-game": [
+     "It now spots overloaded pieces: one piece doing two jobs.",
+     "The chess pieces are the maestro set again."
+    ],
+    "hold-the-win": [
+     "When you come back, you can carry on where you were or start again. The positions are shuffled.",
+     "It explains why a move was wrong, such as a fork or an overloaded piece, and you can step through what happens next.",
+     "Green is your move, blue is what you played in the game, and red is the reply that punishes a mistake."
+    ],
+    "find-the-mate": [
+     "When you come back, you can carry on where you were or start again."
+    ]
+   },
+   "agent": {
+    "coach": [
+     "Screenshots: use coach/read_board.py, and don't read boards by eye. It needs Pillow, which isn't installed by the update: library/.venv/bin/python -m pip install pillow. Ask the player for a screenshot of the starting position to begin with. See 'Read a position from a screenshot'."
+    ],
+    "after-the-game": [
+     "The pieces are maestro by default, downloaded once from Lichess. They are not for commercial use. Add celtic to your build command to keep the last ones.",
+     "If the player's progress is gone when they come back, keep it on your side with progressStore in host.js. See Hold the win's guide, 'Keeping the player's progress'."
+    ],
+    "hold-the-win": [
+     "If the player's progress is gone when they come back, which has happened on Muse, keep it on your side with progressStore in host.js. See 'Keeping the player's progress'. Test it with the player.",
+     "There is one more script, tactics.js. If you bundle the page, put it after chess.js.",
+     "The pieces are maestro by default. Add celtic to your build command to keep the last ones."
+    ],
+    "find-the-mate": [
+     "progressStore in host.js works here too. The pieces are maestro by default. Add celtic to your build command to keep the last ones."
+    ]
+   },
+   "manifest": "d5062820c10df5dc43124390d32f46adf8e96ff136bd4aa5f7debc09ccda51ec",
+   "commit": "6e8075042fd3279b736f8e3a64308a28b5a06c1a"
+  },
+  {
    "version": "1.0.3",
    "date": "2026-12-31",
    "new": {
