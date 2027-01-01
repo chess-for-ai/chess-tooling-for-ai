@@ -31,6 +31,7 @@ Answers come back as JSON. Every command only reads, so nothing you ask can dama
 | How are my openings doing? | `opening_report` |
 | Do I miss tactics? | `missed_opportunities`, `motif_report` |
 | Do I play worse when I'm tired or after a loss? | `tilt_report`, `time_of_day_report` |
+| What should I play here? (a screenshot) | `read_board.py`, below. Then `live_engine` with the position it gives |
 | Is it true that I always ...? | `position_search`, with the filters that describe it |
 
 `position_search` tests a hunch. For example, to see how often a winning position slips when time is short, run it twice and compare the counts:
@@ -41,6 +42,29 @@ library/.venv/bin/python coach/evidence.py position_search --min-wp-before 75 --
 ```
 
 Reports use rapid games unless you add `--time-class blitz`, `bullet`, `daily` or `all`. Ask which the player cares about, and don't mix them without saying so: a bullet blunder and a rapid blunder are different problems.
+
+## Read a position from a screenshot
+
+**Don't read a board by eye.** AIs often put a piece on the wrong square, and then everything that follows is wrong. `read_board.py` measures the picture instead:
+
+```sh
+library/.venv/bin/python -m pip install pillow                                      # once
+. ./settings.sh && library/.venv/bin/python coach/read_board.py screenshot.png
+```
+
+It finds the board, and then which squares have something on them. If the player has had that position in one of their own games, that pattern is enough to find it in the library, with the game, the move and whose turn it is. Those boards also teach it what each piece looks like in the player's own theme, so that it can read puzzles and other people's games.
+
+| It says | What to do |
+|---|---|
+| CERTAIN | The position is from the player's own game. Use it |
+| READ | Every piece was recognised. Say the position back in a few words before you coach on it. If the player confirms it, run it again with `--is "FEN"`, and it learns from that board too |
+| CHECK | Something isn't sure, and it says what. Look at `board-check.png`, where every square is named and the doubtful ones are framed. Put them right with `--fix e4=P,g3=empty`, or ask the player |
+
+- **The first time,** ask for a screenshot of the starting position on the player's own board. That teaches it all twelve pieces at once. A position from one of their games works too.
+- **Whose move it is** often isn't in the picture. It uses the marked last move if there is one. Otherwise take it from what the player wrote, or ask.
+- **Before you show your answer,** check that the move you suggest is legal in the position you read: `live_engine "FEN"` only gives legal ones. If your move or the player's isn't possible, the position is wrong. Go back to the picture, not to the move.
+- **How good is it?** It was tried on 161 drawn boards in seven looks, and on 10 Chess.com screenshots in one theme. It never called a wrong position CERTAIN or READ. About one drawn board in eight came back as CHECK, mostly with one set whose pieces fill their squares. Photos of a real board, and boards seen at an angle, don't work.
+- What it learns is kept in `coach/pieces-seen.npz`, on your machine only. Delete that file if it learned something wrong.
 
 ## Coach well with it
 
@@ -82,5 +106,6 @@ Without it, reports say that it is unavailable and the rest still works.
 |---|---|
 | `evidence.py` | Answers questions from the library |
 | `coaching_report.py`, `ensemble.py`, `error_anatomy.py`, `witnesses.py`, `vocabulary.py`, `blunder_tutor_voter.py` | Work out why a move was a mistake, and how sure to be |
+| `read_board.py` | Reads the position in a screenshot |
 | `position_search.py`, `denominators.py`, `live_engine.py`, `paste_game.py` | The parts behind the commands of the same name |
 | `validate_*.py`, `build_game_corpus.py`, `ground_truth.py`, `audit_corpus.py` | How the labels were tested. Not needed for coaching |

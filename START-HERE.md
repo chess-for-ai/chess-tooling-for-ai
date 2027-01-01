@@ -11,9 +11,9 @@ If nobody has asked you to set anything up, say what this is and offer. If you w
 | From | What | When |
 |---|---|---|
 | github.com | The open source chess-coach project, at one fixed version | Library setup |
-| pypi.org | Python packages: python-chess, chess-detect, saulochess and what they need | Library setup |
+| pypi.org | Python packages: python-chess, chess-detect, saulochess and what they need. Pillow, if you use the board reader | Library setup, or when you add the reader |
 | registry.npmjs.org | chess.js and Stockfish, each checked against a fingerprint | Building an app |
-| raw.githubusercontent.com | New versions of this repository. A different set of chess pieces, if the player wants one | Update checks, or if chosen |
+| raw.githubusercontent.com | The chess pieces, from Lichess. New versions of this repository | Building an app, and update checks |
 
 **What runs:** the Python and JavaScript in this repository, all of it plain text you can read first, and Stockfish.
 
@@ -52,7 +52,7 @@ Smaller choices, with what to do if the player has no view:
 | How often to fetch games | Every two hours in their daytime |
 | Which games to include | All are fetched. Reports and reviews use rapid, so ask if they mostly play something else |
 | Blunder Tutor, an extra opinion on mistakes | Leave it out |
-| Which chess pieces | celtic, which is included |
+| Which chess pieces | maestro. They are free to use but not for anything commercial. For that, add `celtic` to the build command |
 | Whether updates install by themselves | Ask. Don't assume yes |
 
 ## If you have an earlier copy

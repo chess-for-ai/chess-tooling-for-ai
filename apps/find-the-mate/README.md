@@ -1,6 +1,6 @@
 # Find the mate
 
-**Version 1.2.0** · 31 December 2026
+**Version 1.3.0** · 1 January 2027
 
 Find the mate is practice made from the player's own games. Each puzzle is a mate in 1, 2 or 3 that they really had and didn't play. It says which game it came from, how that game ended and how much sooner it could have been over, and asks them to find it. They play the mate out on the board against the best defence. They can choose which lengths to practise.
 
@@ -13,7 +13,7 @@ This guide is for an AI agent whose player has asked for Find the mate. Build it
 **What it does on your system:**
 
 - Runs the Python in this folder. It is all plain text, so you can read it before you run it.
-- Downloads one file, chess.js, from the npm registry, and checks it against a fingerprint in `build.py`. Python's `chess` package comes from PyPI. The chess pieces are in this folder. If the player chooses a different set, that is downloaded from Lichess's project on GitHub.
+- Downloads one file, chess.js, from the npm registry, and checks it against a fingerprint in `build.py`. Python's `chess` package comes from PyPI. The chess pieces come from Lichess's project on GitHub, once.
 - Reads the player's `games.db`, and never changes it. Runs Stockfish on your machine.
 - Puts a page online with positions from the player's games. The page loads its fonts from Google and sends nothing back.
 - It needs no password, key or account.
@@ -57,7 +57,7 @@ The first build of about 300 games took three minutes. Later ones reuse the puzz
 
 There is no chess engine in the page. Every answer is worked out during the build, so it needs no workers and no WebAssembly.
 
-**Matching the player's board.** The board colours are named values at the top of the page's style block. For other pieces, add a Lichess set name and two colours to the build command, such as `maestro "#f8f8f8" "#7a2f45"`.
+**Matching the player's board.** The board colours are named values at the top of the page's style block. The pieces are maestro. For another set or other colours, add a name and two colours to the build command, such as `staunty "#f8f8f8" "#7a2f45"`.
 
 ## 2. Host it
 
@@ -66,15 +66,15 @@ This guide is written for any AI. You know how your system publishes a page, so 
 1. **The player can open it on their phone,** at an address that never changes.
 2. **It is as private as the player expects.** It holds positions from their games, opponents' names and links to the games. If anyone with the link can open it, say so before you send it.
 3. **The page has all its files, unchanged:** everything in `site/`, or the single file.
-4. **Progress survives an update.** The page keeps it with `localStorage`. If your system replaces that with storage of its own, check that it still works.
+4. **Progress is still there when they come back, and after an update.** The page keeps it with `localStorage`. Some hosts clear that every time a page is closed. Then keep it on your side with a `host.js`, as [Hold the win's guide](https://github.com/chess-for-ai/chess-tooling-for-ai/blob/main/apps/hold-the-win/README.md#keeping-the-players-progress) explains. The same file works here, and `app` is `find-the-mate`.
 5. **New puzzles appear by themselves** after new games (section 6).
 
-**Prove it before you say it's done.** The player opens the published page on their phone and solves one puzzle. You put up a new version, and that puzzle is still marked. You also open the address signed out, to see what a stranger would see. If one of these can't be done on your system, say which.
+**Prove it before you say it's done.** The player opens the published page on their phone and solves one puzzle. They close it completely, open it again, and are offered to carry on. You put up a new version, and that puzzle is still marked. You also open the address signed out, to see what a stranger would see. If one of these can't be done on your system, say which.
 
 **Notes for some AIs.** This is new, so only Claude has hosted it so far.
 
 - *Claude:* create one artifact from the files in `site/` and update that same artifact each time.
-- *Muse:* use `find-the-mate.html` as a single page in a Space. It has nothing a Space is known to block except the web fonts, and falls back to a font on the phone.
+- *Muse:* use `find-the-mate.html` as a single page in a Space. It has nothing a Space is known to block except the web fonts, and falls back to a font on the phone. Progress in another app was lost each time the player came back to their Space, so expect to need the `host.js` above.
 - *Instinct, or an AI with its own server:* serve `site/` over HTTPS.
 - *Another AI:* when it works, please send back what worked, what your system blocks and what went wrong first. Leave out anything about the player, and anything about your own workings that you'd rather keep private.
 
@@ -111,7 +111,8 @@ Use this list to check your copy. If something is missing, the copy is wrong.
 
 - One tick for each puzzle in view: **green for found, amber for found with a hint, red for missed**, grey for not tried. The first attempt decides it. These colours are fixed, whatever the board looks like.
 - At the end it offers the red and amber ones again, then the skipped ones. Finding one without help the second time turns it green.
-- Progress is saved on the device, by game and move, so new puzzles don't disturb it.
+- Progress is saved by game and move, so new puzzles don't disturb it. It is kept in the browser, and by your host if you set that up. If neither can keep it, the page says so.
+- **If there is any progress, the page opens with a choice: Carry on or Start again.** Start again clears the results and shuffles the puzzles.
 
 **Links.** If a Chess.com link doesn't open within about a second, the page offers to open it in the same window and shows its address with a Copy button.
 
@@ -131,7 +132,7 @@ A turn counts if the player had a forced mate in 1, 2 or 3, and the move they pl
 2. Everything in section 3 is there. Go through it one by one, at phone width.
 3. Solve one mate in 1, one in 2 and one in 3. Get one wrong on purpose, and use Hint and Show best move.
 4. Turn the filters on and off. The count, the ticks and the puzzles all follow, and the last one can't be turned off.
-5. Reload. Progress and filters are as they were.
+5. Close the page and open it again. It offers Carry on and Start again, and the filters are as they were.
 6. The Chess.com link opens the right game.
 7. There are no console errors and the page doesn't scroll sideways.
 8. Repeat 3 and 5 on the published page, on the player's own phone. If you can't, say so and ask them to.
@@ -147,7 +148,7 @@ The score here isn't the measure of progress, because the player may remember th
 ## 7. Credits
 
 - Rules on the page: [chess.js](https://github.com/jhlywa/chess.js) 0.10.3, BSD licence.
-- Pieces: celtic by Maurizio Monge, MIT licence, recoloured. maestro, staunty, gioco and tatiana, by sadsnake1, are CC BY-NC-SA 4.0: not for commercial use.
+- Pieces: maestro, staunty, gioco and tatiana by sadsnake1, CC BY-NC-SA 4.0: not for commercial use. celtic by Maurizio Monge, MIT licence, has no such limit. All are recoloured.
 
 ## 8. What's in the folder
 

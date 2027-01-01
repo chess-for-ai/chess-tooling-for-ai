@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Write pieces.html: twelve chess pieces as inline SVG symbols.
 usage: make_pieces.py [set] [white_fill black_fill]      needs: pip install chess
-celtic, the default, is read from celtic.txt and needs no download. The other
-sets, maestro, staunty, gioco and tatiana, are downloaded from the Lichess
-repository. They can't be used for anything commercial. If the download fails,
-the set inside the chess package is used."""
-import pathlib, re, sys, urllib.request
+maestro is the default. It, staunty, gioco and tatiana are downloaded once from the
+Lichess repository and kept in pieces-SET.json. They can't be used for anything
+commercial. celtic can: it is in celtic.txt and needs no download, so it is also
+what you get if the download fails."""
+import json, pathlib, re, sys, urllib.request
 import chess.svg
 
 COMMIT = "dcf31c453511e14f03e6f99ea0799ee3609d398d"
@@ -16,7 +16,7 @@ MAIN = {"maestro": (.899, .314), "staunty": (.941, .354), "celtic": (.881, .306)
 CREDIT = {"celtic": "celtic by Maurizio Monge, MIT", "built-in": "Colin M.L. Burnett, CC BY-SA 3.0"}
 
 args = sys.argv[1:]
-name = args.pop(0) if args and not args[0].startswith("#") else "celtic"
+name = args.pop(0) if args and not args[0].startswith("#") else "maestro"
 WHITE, BLACK = args if len(args) == 2 else ("#e1e0d8", "#b34f6d")
 LINE = (18, 6, 10)                                 # outlines end up this dark
 
@@ -53,10 +53,13 @@ def fetch(set_):
         lines = pathlib.Path(__file__).with_name("celtic.txt").read_text().splitlines()
         named = dict(line.split(" ", 1) for line in lines if line[:1] in "wb")
         return {k: named[("w" if k.isupper() else "b") + k.upper()] for k in "KQRBNPkqrbnp"}
+    kept = pathlib.Path(f"pieces-{set_}.json")
+    if kept.exists(): return json.loads(kept.read_text())
     got = {}
     for k in "KQRBNPkqrbnp":
         f = f"{set_}/{'w' if k.isupper() else 'b'}{k.upper()}.svg"
         got[k] = urllib.request.urlopen(URL + f, timeout=30).read().decode()
+    kept.write_text(json.dumps(got))
     return got
 
 def symbol(key, svg):
@@ -79,8 +82,8 @@ def symbol(key, svg):
 try:
     art = fetch(name)
 except Exception as e:
-    print(f"could not get {name} ({e!r}); using the built-in set")
-    name = "built-in"
+    print(f"could not get {name} ({e!r}); using celtic this time")
+    name = "celtic"
     art = fetch(name)
 out = [symbol(k, recolour(v, MAIN[name][k.islower()], BLACK if k.islower() else WHITE))
        for k, v in art.items()]

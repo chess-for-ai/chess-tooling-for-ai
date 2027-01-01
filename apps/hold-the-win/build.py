@@ -9,7 +9,7 @@ Files already in site/ are not downloaded again."""
 import base64, hashlib, os, pathlib, subprocess, sys, tarfile, urllib.request
 import make_positions
 
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 SETTINGS = ["CHESS_COACH_DB", "CHESS_COACH_USERNAME", "CHESS_COACH_STOCKFISH"]
 NPM = "https://registry.npmjs.org/"
 FILES = {  # package file: (place in site/, sha256)
@@ -73,7 +73,13 @@ def main():
         if page.count(mark) != 1:
             sys.exit(f"{mark} should appear once in index.template.html")
         page = page.replace(mark, value)
-    (site / "index.html").write_text(page)
+    (site / "tactics.js").write_text(pathlib.Path("tactics.js").read_text())
+    # host.js is yours, not the guide's: it connects the page to your host, for example with window.progressStore. It loads before the app
+    host = pathlib.Path("host.js").read_text() if pathlib.Path("host.js").exists() else ""
+    if "</script" in host.lower(): sys.exit("host.js can't contain a closing script tag")
+    (site / "host.js").write_text(host) if host else (site / "host.js").unlink(missing_ok=True)
+    scripts = '<script src="chess.js"></script>\n<script src="tactics.js"></script>'
+    (site / "index.html").write_text(page.replace(scripts, scripts + ('\n<script src="host.js"></script>' if host else "")))
 
     # the same page as one file: swap each external file for its contents
     def block(id_, type_, text):
@@ -81,7 +87,7 @@ def main():
             sys.exit(f"cannot put {id_} inside the page")
         return f'<script type="{type_}" id="{id_}">{text}</script>\n'
     read = lambda name: (site / name).read_text()
-    outside = '<script src="chess.js"></script>'
+    outside = scripts
     licence = 'href="engine/copying.txt"'
     if page.count(outside) != 1 or page.count(licence) != 1:
         sys.exit("index.template.html is not the version this build expects")
@@ -90,7 +96,7 @@ def main():
         + (block("sfasm", "text/plain", read("engine/stockfish-asm.js")) if plain else block("sfjs", "text/plain", read("engine/stockfish.js"))
             + block("wasm", "text/plain", base64.b64encode((site / "engine/stockfish.wasm").read_bytes()).decode()))
         + block("gpl", "text/plain", read("engine/copying.txt"))
-        + "<script>" + read("chess.js") + "</script>")
+        + "<script>" + read("chess.js") + "</script>\n<script>" + read("tactics.js") + "</script>" + ("\n<script>" + host + "</script>" if host else ""))
     pathlib.Path("hold-the-win.html").write_text(single)
     print(f"built version {VERSION}, games up to {updated}: site/ and hold-the-win.html")
 

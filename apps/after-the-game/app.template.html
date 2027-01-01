@@ -95,16 +95,23 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;co
 <script src="explain.js"></script>
 <script>
 {
-const VERSION='2.7.1',KEY='after-the-game-v1',$=i=>document.getElementById(i),T=Tactics;
-const NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
+const VERSION='2.8.0',KEY='after-the-game-v1',$=i=>document.getElementById(i),T=Tactics;
+const NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'},{lst,isMate,verb,count,did,clause,numbered,pawnsOnly,reason,why}=Words;
 let S={games:[],me:''},G=null,p=0,mode='step',sel=null,L=null,run=0,tried=null;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.games)S=s}catch{}
 /* Some hosts allow only a few kilobytes. Then what the coach prepared is saved without its contents, because ready.json has them, and the player's own progress still fits */
 /* a short stand-in for a long ID, so that a hundred games' progress fits where storage is small */
 const mark=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return((a^b>>>15)>>>0).toString(36)+((b^a>>>13)>>>0).toString(36)};
 const moved=g=>!!(g.finished||g.seen||Object.keys(g.done||{}).length),slim=g=>g.whyV?{h:mark(g.id),slim:1,...(Object.keys(g.done||{}).length?{done:g.done}:{}),...(g.finished?{finished:true}:{}),...(g.seen?{seen:true}:{})}:g;
+/* the host can keep the player's progress too, if host.js gives the page a progressStore: {load(app), save(app, text)}. It gets the short version, without the reviews themselves. The newer one counts */
+const store=window.progressStore;let saving=null;
+const keepAway=()=>{if(!store)return;clearTimeout(saving);saving=setTimeout(()=>{const t=JSON.stringify({...S,games:S.games.filter(g=>!g.whyV||moved(g)).map(slim)});Promise.resolve().then(()=>store.save('after-the-game',t)).catch(()=>{})},300)};
+async function fetchAway(){
+  if(!store)return;const x=await Promise.race([store.load('after-the-game'),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),6000))]),o=x&&(typeof x==='string'?JSON.parse(x):x);
+  if(o&&Array.isArray(o.games)&&(o.t||0)>(S.t||0)){const own=S.games.filter(g=>!g.slim&&!o.games.some(x=>x.h===mark(g.id)||x.id===g.id));S={...o,games:[...o.games,...own]}}
+}
 const save=()=>{
-  const put=o=>{try{const t=JSON.stringify(o);localStorage.setItem(KEY,t);return localStorage.getItem(KEY)===t}catch{return false}}      /* read back, because some storage cuts a long value short and says nothing */
+  S.t=Date.now();keepAway();const put=o=>{try{const t=JSON.stringify(o);localStorage.setItem(KEY,t);return localStorage.getItem(KEY)===t}catch{return false}}      /* read back, because some storage cuts a long value short and says nothing */
    ,ids=new Set(S.games.map(g=>g.id)),small=l=>({...S,games:l,got:(S.got||[]).filter(x=>!ids.has(x)).slice(-20).map(x=>x.length>20?mark(x):x)});
   if(put(S)||put(small(S.games.filter(g=>!g.whyV||moved(g)).map(slim))))return;const l=S.games.filter(g=>!g.whyV||moved(g)).map(slim),own=l.filter(g=>!g.slim);
   for(let n=own.length;n>=0;n--)if(put(small(l.filter(g=>g.slim||own.indexOf(g)<n))))return;      /* pasted games are the big ones: let the oldest go first */
@@ -265,7 +272,7 @@ async function analyse(g,side,tick,alive){
   }finally{fish.slice(1).forEach(f=>f.w.terminate())}
 }
 /* Everything shown is worked out again from the saved scores, so wording can improve without a new analysis. */
-const PRIZE=new Set(['fork','skewer','discovered attack','pinned piece','removed the defender','mate','back-rank mate','attacked piece','promotion']);
+const PRIZE=new Set(['fork','skewer','discovered attack','pinned piece','removed the defender','overloaded piece','mate','back-rank mate','attacked piece','promotion']);
 /* a line that ends in checkmate: +n if the side to move mates in n, -n if it gets mated in n (0 is mate now), null otherwise */
 function mateIn(fen,pv){const g=new Chess(fen);if(g.in_checkmate())return 0;let k=0;for(const u of pv||[]){if(!g.move(T.uci(u)))return null;k++}return g.in_checkmate()?(k%2?(k+1)/2:-k/2):null}
 /* ---------- trades ----------
@@ -350,7 +357,6 @@ function nearest(fen,pv,took,t){
   if(!t.name||!t.step||took||isMate(t)||t.name==='promotion')return t;const L=lineOf(fen,pv.slice(0,2)),q=t.squares&&t.squares.length&&t.on?t.on[t.squares[t.squares.length-1]]:null;
   return L.took[0]>=3&&(!pv[1]||pv[1].slice(2,4)!==pv[0].slice(2,4))&&(!q||(T.V[T.type(q)]||9)<=L.took[0])?{...t,name:null}:t;
 }
-const isMate=t=>/mate$/.test(t.name||'');
 const snap=x=>x>=9.5&&x<10?10:x>=19.5&&x<20?20:x,tenth=x=>Math.round(x*10)/10,SLIP=10;               /* a move that costs this much is a slip, and a retry that costs this much doesn't fix one */
 function build(rec){
   const g=read(rec.pgn),{R,threat}=rec.a,n=g.san.length,M=[];let end=false;
@@ -419,59 +425,9 @@ function build(rec){
 }
 
 /* ---------- plain words ---------- */
-const lst=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
-function verb(t,whose){                                /* "forks your king and rook" */
-  const on=t.on,nm=s=>NAMES[T.type(on[s])],sq=t.squares||[];
-  const many=()=>{const o=[...sq].sort((a,b)=>T.V[T.type(on[b])]-T.V[T.type(on[a])]).map(nm),c={};o.forEach(x=>c[x]=(c[x]||0)+1);return lst(Object.keys(c).map(x=>c[x]>1?(c[x]===2?'both ':'')+x+'s':x))};
-  switch(t.name){
-    case'fork':return'forks '+(whose+' '+many()).replace(/^(your|their) both /,'both $1 ');
-    case'skewer':return'skewers '+whose+' '+nm(sq[0])+' and the '+nm(sq[1])+' behind it';
-    case'discovered attack':return(T.type(on[sq[0]])==='k'?'gives a discovered check':'uncovers an attack on '+whose+' '+nm(sq[0]))+(t.also==null?'':' and attacks '+(T.type(on[sq[0]])==='k'?whose:'the')+' '+nm(t.also)+' as well');
-    case'pinned piece':return'takes '+whose+' pinned '+nm(sq[0]);
-    case'loose piece':return'takes '+whose+' '+(T.type(on[sq[0]])==='q'?'':'unprotected ')+nm(sq[0]);
-    case'loose pawn':return'takes '+whose+' unprotected pawn';
-    case'cheaper piece':return'takes '+whose+' '+nm(sq[0])+' with a cheaper piece';
-    case'removed the defender':return'takes the '+nm(sq[0])+' that was protecting '+whose+' '+nm(sq[1]);
-    case'outnumbered':return'wins '+whose+' '+nm(sq[0])+': '+count(on,sq[0],whose);
-    case'attacked piece':return'attacks '+whose+' '+nm(sq[0])+', and it can’t be saved';
-    case'promotion':return'leads to a new queen';
-    case'mate':return t.inMoves===1?'is checkmate':'starts a forced mate in '+t.inMoves;
-    case'back-rank mate':return t.inMoves===1?'is checkmate on the back rank':'starts a '+(t.inMoves>3?'forced':'back-rank')+' mate in '+t.inMoves;
-  }
-}
-/* for a move already on the board: the win chance beside it says how many moves are left */
-/* who attacks a piece and who protects it, by name: "your knight and bishop attack it, and only their bishop protects it" */
-function count(b,q,whose){
-  const own=T.col(b[q]),by=c=>T.attackers(b,c,q).map(i=>T.type(b[i])).sort((x,y)=>T.V[x]-T.V[y]),say=l=>{const c={};l.forEach(t=>c[t]=(c[t]||0)+1);return lst(Object.keys(c).map(t=>c[t]>1?(c[t]===2?'two ':'three ')+NAMES[t]+'s':NAMES[t]))},A=by(own==='w'?'b':'w'),D=by(own);if(!D.length)return(whose==='their'?'your ':'their ')+say(A)+(A.length>1?' attack':' attacks')+' it, and nothing protects it';
-  return(whose==='their'?'your ':'their ')+say(A)+(A.length>1?' attack':' attacks')+' it, and '+(D.length===1?'only ':'')+whose+' '+say(D)+(D.length>1?' protect':' protects')+' it';
-}
-const did=(t,whose)=>isMate(t)&&t.inMoves>1?'forces mate':verb(t,whose);
-const clause=(t,whose)=>t.step?t.moves[0].san+', and after '+t.moves[1].san+', '+t.move.san+' '+verb(t,whose):t.move.san+', which '+verb(t,whose);
-function numbered(fen,pv,k=5){const g=new Chess(fen);let o='';(pv||[]).slice(0,k).forEach((u,i)=>{const f=g.fen().split(' '),m=g.move(T.uci(u));if(m)o+=(f[1]==='w'?f[5]+'. ':i?'':f[5]+'... ')+m.san+' '});return o.trim()}
 const sanOf=(fen,u)=>{const m=u&&new Chess(fen).move(T.uci(u));return m?m.san:''};
-const pawnsOnly=(fen,pv)=>{const g=new Chess(fen);for(const u of pv.slice(0,6)){const m=g.move(T.uci(u));if(m&&m.captured&&m.captured!=='p')return false}return true};
-/* reasons other than a tactic, each one checked on the board or in the engine's line */
-function reason(fen,pv,played){
-  const g=new Chess(fen);let checks=0;pv.slice(0,6).forEach((u,i)=>{const m=g.move(T.uci(u));if(m&&i%2===0&&/[+#]/.test(m.san))checks++});
-  if(checks>=2)return'king';
-  if(played&&played.captured===played.piece&&'qrbn'.includes(played.piece)&&pv[0]&&pv[0].slice(2,4)===played.to)return'trade';
-  if(!/[qrbn]/i.test(fen.split(' ')[0]))return'pawns';
-  return null;
-}
 const playedAt=i=>new Chess(G.fen[i]).move(T.uci(G.uci[i]));
-const HAD={fork:'a fork',skewer:'a skewer','discovered attack':'a discovered attack','pinned piece':'a pinned piece to win','loose piece':'an unprotected piece to take','cheaper piece':'a piece to win with a cheaper one','removed the defender':'a defender to remove',outnumbered:'a piece you could win by numbers','attacked piece':'a piece with nowhere to go',mate:'a forced mate','back-rank mate':'a back-rank mate',promotion:'a pawn ready to queen'};
-function why(fen,pv,took,known,played){                       /* why a move of yours went wrong: the opponent is to move in fen */
-  const t=known||T.find(fen,pv,took);
-  if(t.name)return'It lets them play '+clause(t,'your')+'.';
-  if(!pv.length)return'';
-  const l=numbered(fen,pv),k=reason(fen,pv,played);
-  if(k==='king')return'It leaves your king open to a run of checks: '+l+'.';
-  if(k==='trade')return'It trades '+NAMES[played.piece]+'s, and the position after that is worse for you: '+l+'.';
-  if(t.gain>=2)return'Their best line wins material: '+l+'.';
-  if(k==='pawns')return'With only kings and pawns left, one step decides it. Their best line is '+l+'.';
-  if(t.gain===1)return(pawnsOnly(fen,pv)?'It loses a pawn: ':'It costs you material: ')+l+'.';
-  return'';
-}
+const HAD={fork:'a fork',skewer:'a skewer','discovered attack':'a discovered attack','pinned piece':'a pinned piece to win','loose piece':'an unprotected piece to take','cheaper piece':'a piece to win with a cheaper one','removed the defender':'a defender to remove','overloaded piece':'an overloaded piece to use',outnumbered:'a piece you could win by numbers','attacked piece':'a piece with nowhere to go',mate:'a forced mate','back-rank mate':'a back-rank mate',promotion:'a pawn ready to queen'};
 const pct=x=>Math.round(x)+'%';
 /* n is moves to mate for the side to move, minus if it is the one being mated. Longer mates than 6 are left out: the engine is still guessing the length */
 const mateNote=(n,mine)=>n===0?' (checkmate)':n&&Math.abs(n)<=6?((n>0)===mine?' (mate in ':' (they mate in ')+Math.abs(n)+')':'';
@@ -487,7 +443,7 @@ const prey=t=>t.squares&&t.on&&t.on[t.squares[t.squares.length-1]]?NAMES[T.type(
 /* is the piece this tactic wins standing there under attack in this position? */
 const aimed=(t,fen)=>{const z=t.squares&&t.squares[t.squares.length-1];if(z==null||!t.on)return true;const b=T.board(fen);return b[z]===t.on[z]&&T.attackers(b,T.col(t.on[z])==='w'?'b':'w',z).length>0};
 function tag(x,mine,before,after){                     /* before and after: the positions either side of the move */
-  const n=x.t.name,w=x.what;if(n==='removed the defender')return{played:'Defender taken','set up':'Defender attacked',missed:'Defender not taken',allowed:'Defender can be taken',stopped:'Defender saved'}[w];if(BIG[n])return w==='stopped'&&n==='pinned piece'?(mine?'Your':'Their')+' pinned '+prey(x.t)+' saved':w==='stopped'?(mine?'Their ':'Your ')+BIG[n].toLowerCase()+' stopped':BIG[n]+' '+w;
+  const n=x.t.name,w=x.what;if(n==='removed the defender')return{played:'Defender taken','set up':'Defender attacked',missed:'Defender not taken',allowed:'Defender can be taken',stopped:'Defender saved'}[w];if(n==='overloaded piece')return{played:'Overloaded piece used','set up':'Piece overloaded',missed:'Overloaded piece missed',allowed:'Overloaded piece',stopped:'Overload fixed'}[w];if(BIG[n])return w==='stopped'&&n==='pinned piece'?(mine?'Your':'Their')+' pinned '+prey(x.t)+' saved':w==='stopped'?(mine?'Their ':'Your ')+BIG[n].toLowerCase()+' stopped':BIG[n]+' '+w;
   const q=prey(x.t),Q=q[0].toUpperCase()+q.slice(1),z=x.t.squares&&x.t.squares[x.t.squares.length-1],up=w==='set up';
   if((up||w==='stopped')&&z!=null&&x.t.on&&!aimed(x.t,up?after:before)){const first=x.t.moves[0].san,g=new Chess(before),own=g.move(first)&&g.fen().split(' ')[0]===after.split(' ')[0];return up?own&&x.t.step?'Sets up '+x.t.move.san:'Threat: '+first:first+' stopped'}
   return Q+' '+(n==='attacked piece'?(T.present(x.t.on).some(y=>y.kind==='trapped'&&y.front===z)?'trapped':w==='played'?'attacked':w==='allowed'?'can be won':HOW[w]):HOW[w]);
@@ -979,9 +935,9 @@ function clockBox(){
   return o;
 }
 /* one rule that would have caught it, from the kind of tactic the engine's line proved */
-const RULE={fork:'Before you move, look at each of their checks and ask what else it hits.',skewer:'Watch for your king or queen on the same line as another of your pieces.','discovered attack':'When their pieces are lined up behind each other, ask what opens if the front one moves.','pinned piece':'A pinned piece can’t protect anything. Count it as missing.','loose piece':'Before you move, check that every piece you’re leaving behind is still protected.','loose pawn':'Before you move, check that nothing you’re leaving behind is unprotected.','cheaper piece':'After choosing a move, ask whether a pawn or minor piece can now attack something bigger.','removed the defender':'If one piece is doing the protecting, ask what happens when it’s taken.',outnumbered:'When pieces pile up on one square, count attackers and defenders before you move.','attacked piece':'Check that each piece has a safe square to go to.',mate:'When your king is short of squares, look at every check first.','back-rank mate':'Give your king a way off the back rank before you need it.',promotion:'When a pawn is close to queening, work that out before anything else.'};
+const RULE={fork:'Before you move, look at each of their checks and ask what else it hits.',skewer:'Watch for your king or queen on the same line as another of your pieces.','discovered attack':'When their pieces are lined up behind each other, ask what opens if the front one moves.','pinned piece':'A pinned piece can’t protect anything. Count it as missing.','loose piece':'Before you move, check that every piece you’re leaving behind is still protected.','loose pawn':'Before you move, check that nothing you’re leaving behind is unprotected.','cheaper piece':'After choosing a move, ask whether a pawn or minor piece can now attack something bigger.','removed the defender':'If one piece is doing the protecting, ask what happens when it’s taken.','overloaded piece':'When one piece protects two things, ask what happens if it has to leave one of them.',outnumbered:'When pieces pile up on one square, count attackers and defenders before you move.','attacked piece':'Check that each piece has a safe square to go to.',mate:'When your king is short of squares, look at every check first.','back-rank mate':'Give your king a way off the back rank before you need it.',promotion:'When a pawn is close to queening, work that out before anything else.'};
 const RULE2={king:'When your king is exposed, look at every check they have before anything else.',trade:'Before you trade, picture the position after it and ask who it helps.',pawns:'With only kings and pawns left, spend your time. Work out each king step before you play it.'};
-const RULE3={fork:'Look at your own checks first, and ask what else each one hits.','loose piece':'Each turn, look for anything of theirs that nothing protects.',mate:'When their king is short of squares, look at every check.','back-rank mate':'When their king is stuck on the back rank, look for a rook or queen check there.'};
+const RULE3={fork:'Look at your own checks first, and ask what else each one hits.','loose piece':'Each turn, look for anything of theirs that nothing protects.','overloaded piece':'Look for a piece of theirs that is protecting two things at once.',mate:'When their king is short of squares, look at every check.','back-rank mate':'When their king is stuck on the back rank, look for a rook or queen check there.'};
 function lesson(){
   const late=[...G.allMates].reverse().find(m=>m.mate===Math.min(...G.allMates.map(x=>x.mate))),had=m=>'From '+m.label+', when you had mate in '+m.mate+(m.had!=null?' with '+mmss(m.had)+' on your clock':'')+'.';
   if(flagged())return{text:late?'When you’re far ahead and short of time, look at every check first. One of them may end the game.':'When you’re far ahead and short of time, any safe move will do. Play it quickly.',m:late||null,from:late?had(late):'Your win chance was '+chance(G.R[G.n].w)+' when the clock ran out.'};
@@ -1562,6 +1518,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)look()});
 setInterval(()=>{if(!document.hidden&&!$('home').hidden&&!$('ready-json')&&waiting().some(askedFor))look()},60000);
 /* open on the main screen, or the example */
 (async()=>{
+  try{await fetchAway()}catch{}
   try{await collect()}catch{S.games=S.games.filter(g=>!g.slim)}      /* not saved, so progress is still there when the list can be read */
   if(G)return;if(S.games.length||lib.length)return home();
   try{const r=await get('example.json');if(!G&&!S.games.length)openRec(r)}catch{if(!G)home()}

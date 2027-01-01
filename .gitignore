@@ -17,6 +17,9 @@ apps/*/queue/
 apps/*/host.js
 apps/*/pieces.html
 apps/*/credit.txt
+apps/*/pieces-*.json
+coach/pieces-seen.npz
+board-check.png
 apps/*/*.html
 !apps/*/*.template.html
 .DS_Store

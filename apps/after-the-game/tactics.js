@@ -106,6 +106,9 @@ const Tactics = (() => {
         const guard = attackers(pre, them, m.to), at = {squares: [m.to], on: pre};
         if (!guard.length) { if (V[type(cap)] >= 2 || step === 0) return hit(type(cap) === 'p' ? 'loose pawn' : 'loose piece', gain, step, at); }
         if (V[type(cap)] > val) return hit('cheaper piece', gain, step, at);
+        /* the only guard of two things: once it has taken back on one square, it no longer protects the other */
+        const back = M[i + 1], then = M[i + 2], held = then && B[i + 2][then.to];
+        if (back && then && back.to === m.to && then.to !== m.to && held && type(held) !== 'p' && pre[then.to] === held && attacks(pre, back.from).includes(then.to) && attackers(pre, them, then.to).length === 1 && attackers(pre, me, then.to).length) return hit('overloaded piece', gain, step, {squares: [m.to, then.to], on: pre, by: back.from, back, then});
         const was = attacks(pre, m.to).filter(s => pre[s] && col(pre[s]) !== me && taken.has(s));
         if (was.length) return hit('removed the defender', gain, step, {squares: [m.to, was[0]], on: pre});
         if (guard.length < attackers(pre, me, m.to).length) return hit('outnumbered', gain, step, at);
@@ -170,4 +173,60 @@ const Tactics = (() => {
   }
   return {find, present, board, material, attackers, attacks, idx, name, type, col, V, uci};
 })();
-if (typeof module !== 'undefined') module.exports = Tactics;
+/* Plain words for what Tactics finds. Each piece of text says only what was checked on the board. Shared by the apps. */
+const Words = (() => {
+const T=Tactics,NAMES={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'},isMate=t=>/mate$/.test(t.name||'');
+const lst=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+function verb(t,whose){                                /* "forks your king and rook" */
+  const on=t.on,nm=s=>NAMES[T.type(on[s])],sq=t.squares||[];
+  const many=()=>{const o=[...sq].sort((a,b)=>T.V[T.type(on[b])]-T.V[T.type(on[a])]).map(nm),c={};o.forEach(x=>c[x]=(c[x]||0)+1);return lst(Object.keys(c).map(x=>c[x]>1?(c[x]===2?'both ':'')+x+'s':x))};
+  switch(t.name){
+    case'fork':return'forks '+(whose+' '+many()).replace(/^(your|their) both /,'both $1 ');
+    case'skewer':return'skewers '+whose+' '+nm(sq[0])+' and the '+nm(sq[1])+' behind it';
+    case'discovered attack':return(T.type(on[sq[0]])==='k'?'gives a discovered check':'uncovers an attack on '+whose+' '+nm(sq[0]))+(t.also==null?'':' and attacks '+(T.type(on[sq[0]])==='k'?whose:'the')+' '+nm(t.also)+' as well');
+    case'pinned piece':return'takes '+whose+' pinned '+nm(sq[0]);
+    case'loose piece':return'takes '+whose+' '+(T.type(on[sq[0]])==='q'?'':'unprotected ')+nm(sq[0]);
+    case'loose pawn':return'takes '+whose+' unprotected pawn';
+    case'cheaper piece':return'takes '+whose+' '+nm(sq[0])+' with a cheaper piece';
+    case'removed the defender':return'takes the '+nm(sq[0])+' that was protecting '+whose+' '+nm(sq[1]);
+    case'overloaded piece':return'overloads '+whose+' '+nm(t.by)+' on '+T.name(t.by)+': it can’t protect both '+T.name(sq[0])+' and '+T.name(sq[1]);
+    case'outnumbered':return'wins '+whose+' '+nm(sq[0])+': '+count(on,sq[0],whose);
+    case'attacked piece':return'attacks '+whose+' '+nm(sq[0])+', and it can’t be saved';
+    case'promotion':return'leads to a new queen';
+    case'mate':return t.inMoves===1?'is checkmate':'starts a forced mate in '+t.inMoves;
+    case'back-rank mate':return t.inMoves===1?'is checkmate on the back rank':'starts a '+(t.inMoves>3?'forced':'back-rank')+' mate in '+t.inMoves;
+  }
+}
+/* for a move already on the board: the win chance beside it says how many moves are left */
+/* who attacks a piece and who protects it, by name: "your knight and bishop attack it, and only their bishop protects it" */
+function count(b,q,whose){
+  const own=T.col(b[q]),by=c=>T.attackers(b,c,q).map(i=>T.type(b[i])).sort((x,y)=>T.V[x]-T.V[y]),say=l=>{const c={};l.forEach(t=>c[t]=(c[t]||0)+1);return lst(Object.keys(c).map(t=>c[t]>1?(c[t]===2?'two ':'three ')+NAMES[t]+'s':NAMES[t]))},A=by(own==='w'?'b':'w'),D=by(own);if(!D.length)return(whose==='their'?'your ':'their ')+say(A)+(A.length>1?' attack':' attacks')+' it, and nothing protects it';
+  return(whose==='their'?'your ':'their ')+say(A)+(A.length>1?' attack':' attacks')+' it, and '+(D.length===1?'only ':'')+whose+' '+say(D)+(D.length>1?' protect':' protects')+' it';
+}
+const did=(t,whose)=>isMate(t)&&t.inMoves>1?'forces mate':verb(t,whose);
+const clause=(t,whose)=>t.step?t.moves[0].san+', and after '+t.moves[1].san+', '+t.move.san+' '+verb(t,whose):t.move.san+', which '+verb(t,whose);
+function numbered(fen,pv,k=5){const g=new Chess(fen);let o='';(pv||[]).slice(0,k).forEach((u,i)=>{const f=g.fen().split(' '),m=g.move(T.uci(u));if(m)o+=(f[1]==='w'?f[5]+'. ':i?'':f[5]+'... ')+m.san+' '});return o.trim()}
+const pawnsOnly=(fen,pv)=>{const g=new Chess(fen);for(const u of pv.slice(0,6)){const m=g.move(T.uci(u));if(m&&m.captured&&m.captured!=='p')return false}return true};
+/* reasons other than a tactic, each one checked on the board or in the engine's line */
+function reason(fen,pv,played){
+  const g=new Chess(fen);let checks=0;pv.slice(0,6).forEach((u,i)=>{const m=g.move(T.uci(u));if(m&&i%2===0&&/[+#]/.test(m.san))checks++});
+  if(checks>=2)return'king';
+  if(played&&played.captured===played.piece&&'qrbn'.includes(played.piece)&&pv[0]&&pv[0].slice(2,4)===played.to)return'trade';
+  if(!/[qrbn]/i.test(fen.split(' ')[0]))return'pawns';
+  return null;
+}
+function why(fen,pv,took,known,played){                       /* why a move of yours went wrong: the opponent is to move in fen */
+  const t=known||T.find(fen,pv,took);
+  if(t.name)return'It lets them play '+clause(t,'your')+'.'+(t.name==='overloaded piece'?' After '+t.back.san+', '+t.then.san+' takes your '+NAMES[T.type(t.on[t.squares[1]])]+'.':'');
+  if(!pv.length)return'';
+  const l=numbered(fen,pv),k=reason(fen,pv,played);
+  if(k==='king')return'It leaves your king open to a run of checks: '+l+'.';
+  if(k==='trade')return'It trades '+NAMES[played.piece]+'s, and the position after that is worse for you: '+l+'.';
+  if(t.gain>=2)return'Their best line wins material: '+l+'.';
+  if(k==='pawns')return'With only kings and pawns left, one step decides it. Their best line is '+l+'.';
+  if(t.gain===1)return(pawnsOnly(fen,pv)?'It loses a pawn: ':'It costs you material: ')+l+'.';
+  return'';
+}
+return {lst,isMate,verb,count,did,clause,numbered,pawnsOnly,reason,why};
+})();
+if (typeof module !== 'undefined') module.exports = Object.assign(Tactics, {Words});

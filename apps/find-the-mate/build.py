@@ -8,7 +8,7 @@ A second run reuses the puzzles it already worked out, so it is much quicker."""
 import hashlib, os, pathlib, subprocess, sys, tarfile, urllib.request
 import make_mates
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 SETTINGS = ["CHESS_COACH_DB", "CHESS_COACH_USERNAME", "CHESS_COACH_STOCKFISH"]
 CHESS = ("https://registry.npmjs.org/chess.js/-/chess.js-0.10.3.tgz", "package/chess.js", "1a6803b787dc4a6f71aabdd0b010cee7bf0fc70ce032f5ed8d7738684d431bfc")
 
@@ -42,14 +42,18 @@ def main():
     # in site/ every script is its own file, for hosts that refuse scripts inside the page
     start = page.rindex("<script>") + 8; end = page.index("</script>", start); app = page[start:end]
     (site / "app.js").write_text(app)
-    (site / "index.html").write_text(page[:start - 8] + '<script src="app.js"></script>' + page[end + 9:])
+    # host.js is yours, not the guide's: it connects the page to your host, for example with window.progressStore. It loads before the app
+    host = pathlib.Path("host.js").read_text() if pathlib.Path("host.js").exists() else ""
+    if "</script" in host.lower(): sys.exit("host.js can't contain a closing script tag")
+    (site / "host.js").write_text(host) if host else (site / "host.js").unlink(missing_ok=True)
+    (site / "index.html").write_text(page[:start - 8] + ('<script src="host.js"></script>' if host else "") + '<script src="app.js"></script>' + page[end + 9:])
 
     # the same page as one file
     data = (site / "mates.json").read_text().replace("<", "\\u003c"); library = (site / "chess.js").read_text()
     outside = '<script src="chess.js"></script>'
     if page.count(outside) != 1 or "</script" in library.lower():
         sys.exit("index.template.html or chess.js is not the version this build expects")
-    single = page.replace(outside, f'<script type="application/json" id="data">{data}</script>\n<script>{library}</script>')
+    single = page.replace(outside, f'<script type="application/json" id="data">{data}</script>\n<script>{library}</script>' + (f'\n<script>{host}</script>' if host else ''))
     pathlib.Path("find-the-mate.html").write_text(single)
     print(f"built version {VERSION}, games up to {updated}: site/ and find-the-mate.html")
 

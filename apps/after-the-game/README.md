@@ -1,6 +1,6 @@
 # After the game
 
-**Version 2.7.1** · 31 December 2026
+**Version 2.8.0** · 1 January 2027
 
 After the game is a chess review for the player, prepared by their AI coach. When a game finishes, the coach's pipeline scores it with Stockfish, the coach explains the mistakes, code checks what it says, and the player gets a link. They open a finished review, step through it on the board, and retry the moves that cost them something.
 
@@ -19,7 +19,7 @@ This page holds the thinking behind the app, and the code is beside it. It is fo
 **What it does on your system:**
 
 - Runs the Python and JavaScript in this folder. It is all plain text, so you can read it before you run it.
-- Downloads chess.js and Stockfish from the npm registry, and checks each against a fingerprint in `build.py`. The chess pieces are in this folder. A different set, if the player wants one, comes from Lichess's project on GitHub. Python's `chess` package comes from PyPI. Playwright and a browser are needed only for the optional tests.
+- Downloads chess.js and Stockfish from the npm registry, and checks each against a fingerprint in `build.py`. The chess pieces come from Lichess's project on GitHub, once. Python's `chess` package comes from PyPI. Playwright and a browser are needed only for the optional tests.
 - Reads the player's `games.db`, and never changes it.
 - Puts a page online that holds the player's games. Section 6 covers who can see it.
 - Runs again on a schedule you agree with the player.
@@ -383,7 +383,7 @@ This is written for any AI. You know how your system publishes a page, keeps fil
 2. **It is as private as the player expects.** Best is a page only they can open. If anyone with the link can open it, tell them that before you send it.
 3. **The page has all its files, unchanged:** everything in `site/`, or one of the single-file versions. If your system changes how files are served, change only that.
 4. **New reviews appear without the player doing anything.** `ready.json` and `games.json` reach the page after every review, or the single page is rebuilt with them inside.
-5. **The player's progress survives an update.** The page keeps it with `localStorage`. If your system replaces that with storage of its own, check that it still works.
+5. **The player's progress is still there when they come back, and after an update.** The page keeps it with `localStorage`. Some hosts clear that every time a page is closed. Then keep it on your side with `progressStore` in `host.js`, as [Hold the win's guide](https://github.com/chess-for-ai/chess-tooling-for-ai/blob/main/apps/hold-the-win/README.md#keeping-the-players-progress) explains. Here `app` is `after-the-game`, and the text stays under about 16 KB for a hundred reviews.
 6. **A tap on Request reaches you** (see "When the player asks for a review").
 7. **Games are fetched and reviewed on a schedule,** without the player asking.
 
@@ -642,7 +642,7 @@ python3 test_host.py
 
 The version is `VERSION` near the top of the script in `app.template.html`. Raise the last number for a fix, the middle one for a new feature, and the first if saved reviews would stop working. Edit the source files and rebuild, never the built page.
 
-**Match the player's board.** Pass a piece set and two colours, for example `build.py staunty '#ffffff' '#5a4a42'`, and change the colours at the top of the first style block. If the player shares a screenshot of their board, sample the colours from its pixels. Leave green, red and amber alone: they mean good, bad and slip whatever the board looks like. celtic is included here; other sets are downloaded from Lichess.
+**Match the player's board.** Pass a piece set and two colours, for example `build.py staunty '#ffffff' '#5a4a42'`, and change the colours at the top of the first style block. If the player shares a screenshot of their board, sample the colours from its pixels. Leave green, red and amber alone: they mean good, bad and slip whatever the board looks like. Without a name you get maestro. `celtic` is included here, and every other set is downloaded from Lichess once.
 
 **Where things are:**
 
@@ -673,7 +673,7 @@ The version is `VERSION` near the top of the script in `app.template.html`. Rais
 
 Engine scores and the AI's explanations are saved with a review. Everything else is worked out again each time it opens, so better rules and wording also reach old reviews.
 
-**Licences.** The celtic pieces are MIT. The other sets, maestro, staunty, gioco and tatiana, are CC BY-NC-SA 4.0: personal, non-commercial use with credit. Stockfish is GPLv3, and its licence file must stay in the site. The copy here is changed: `less_memory` in `build.py` lowers its memory limit, and the footer says so. chess.js is BSD. Keep the credits in the footer.
+**Licences.** The pieces are maestro. It, staunty, gioco and tatiana are CC BY-NC-SA 4.0: personal, non-commercial use with credit. celtic is MIT and has no such limit. Stockfish is GPLv3, and its licence file must stay in the site. The copy here is changed: `less_memory` in `build.py` lowers its memory limit, and the footer says so. chess.js is BSD. Keep the credits in the footer.
 
 ## 9. Known limits
 

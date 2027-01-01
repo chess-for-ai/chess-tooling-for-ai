@@ -39,7 +39,7 @@ const Coach = (() => {
   const PAYOFF = /\b(?:wins?|won|winning|loses?|lost|costs?|picks? up|gains?|use it|decid\w+)\b/i;
   /* word in the text -> the tactics that allow it */
   const WORDS = [[/\bfork/i, ['fork']], [/\bskewer/i, ['skewer']], [/\bpin(?:s|ned|ning)?\b/i, ['pinned piece']], [/\bdiscover(?:ed|s|y)\b/i, ['discovered attack']],
-    [/\bback[- ]rank/i, ['back-rank mate']], [/\b(?:check)?mate[sd]?\b|\bmating\b/i, ['mate', 'back-rank mate']], [/\bhanging\b|\bunprotected\b|\bundefended\b/i, ['loose piece', 'loose pawn']]];
+    [/\bback[- ]rank/i, ['back-rank mate']], [/\b(?:check)?mate[sd]?\b|\bmating\b/i, ['mate', 'back-rank mate']], [/\boverload/i, ['overloaded piece']], [/\bhanging\b|\bunprotected\b|\bundefended\b/i, ['loose piece', 'loose pawn']]];
   const MIND = /\byou (?:panicked|rushed|were (?:nervous|careless|impatient|tired)|did(?:n['’]t| not) (?:see|notice|calculate|think)|overlooked|forgot|always|never|tend to|usually|saw|knew|thought|felt|hoped|assumed|expected|wanted|ignored|hesitated|missed (?:the|a|their|this|that) (?:danger|threat|point|idea|warning|sign)s?)\b/i;
 
   function known(facts, id) {            /* what may be said about one moment, or about the whole game */
@@ -157,7 +157,7 @@ Rules, all checked by code. Text that breaks one is thrown away:
 - In "story", say what happened. Don't recommend moves there.
 - No percentages in "moments" or "lesson": the page shows them. In "story", use only percentages from the facts, and keep before and after the right way round.
 - "gains" lists what each move in the lines wins or loses. Only say that a move wins or loses a piece if it is listed there. Don't call any move but "best" and "played" good, bad, winning or losing: say what it takes, attacks or allows.
-- Only name a tactic (fork, pin, skewer, discovered attack, back rank, mate, hanging or unprotected piece) if that moment's facts name it.
+- Only name a tactic (fork, pin, skewer, discovered attack, overloaded piece, back rank, mate, hanging or unprotected piece) if that moment's facts name it.
 - Never say what the player saw, felt, wanted, forgot or usually does, or that they missed a danger or a threat. Say what the move allowed. You can only see the moves and the clock.
 - Use "pieces" and the board lists to describe the position. If you can't see a clear reason, say what the best line achieves and stop there.
 

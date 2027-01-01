@@ -48,6 +48,7 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 #panel{display:grid;gap:12px;align-content:start;align-self:start;background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #7a1f3a33}#say{min-height:84px}#say h2{font-size:21px;line-height:1.2;font-weight:700;margin-bottom:4px}#say p+p{margin-top:6px}#say.bad h2{color:var(--bad)}#say.good h2{color:var(--good)}
 #acts{display:flex;flex-wrap:wrap;gap:10px}#acts button{flex:1 1 40%;padding:0 8px}
 #more{border-top:1px solid var(--line);padding-top:12px;color:var(--dim);font-size:15px;display:grid;gap:8px}#more b{color:var(--ink)}
+#lost{font-size:14px;color:var(--bad)}
 #nav{display:flex;gap:10px;align-items:center;justify-content:space-between}#nav button{border-color:var(--line);color:var(--ink);font-weight:500}
 footer{font-size:13px;color:var(--dim)}
 .copy{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.copy span{flex:1 0 100%}.copy .same{flex:1 0 100%;display:grid;place-items:center;min-height:46px;border-radius:8px;background:var(--key);color:var(--onkey);font-weight:600;text-decoration:none}.copy input{flex:1 1 140px;font:16px system-ui,sans-serif;min-height:46px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
@@ -56,6 +57,7 @@ footer{font-size:13px;color:var(--dim)}
 <div id="say" aria-live="polite"><h2>Loading the puzzles</h2></div>
 <div id="acts"></div>
 <div id="more" hidden></div>
+<p id="lost" hidden>Your progress can’t be saved on this page, so closing it will lose your results. Tell your AI: it can fix this.</p>
 <div id="nav"><button id="prev">Previous</button><button id="skip">Skip</button></div>
 <footer><b>Find the mate <span id="ver"></span></b><br>Every puzzle is a mate you had in your own game and didn’t play. Any move that mates in time is right. @@CREDIT@@ Free software: <a href="https://github.com/chess-for-ai/chess-tooling-for-ai">source code</a>, AGPL-3.</footer>
 </section>
@@ -66,8 +68,20 @@ footer{font-size:13px;color:var(--dim)}
 const VERSION='@@VERSION@@',UPDATED='@@UPDATED@@';
 const $=i=>document.getElementById(i),KEY='find-the-mate-v1';
 let Q=[],S={done:{},on:[1,2,3],queue:null,i:0},cur,phase,sel=null,G,left,T,last,failed,helped,hints,run=0;
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.done)S={...S,...s}}catch{}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+/* ---------- progress. It is kept in this browser, and also by the host if host.js gives the page a progressStore: {load(app), save(app, text)}. The newer one counts ---------- */
+const APP='find-the-mate',host=window.progressStore;let kept=true,saving=null,hostOk=!!host;
+const local=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s&&s.done?s:null}catch{return null}};
+const save=()=>{
+  S.t=Date.now();const t=JSON.stringify(S);try{localStorage.setItem(KEY,t);kept=localStorage.getItem(KEY)===t}catch{kept=false}
+  if(host){clearTimeout(saving);saving=setTimeout(()=>Promise.resolve().then(()=>host.save(APP,t)).then(()=>{hostOk=true;note()},()=>{hostOk=false;note()}),300)}
+  note();
+};
+const note=()=>{$('lost').hidden=kept||hostOk};
+async function restore(){
+  const own=local();let far=null;
+  if(host)try{const x=await Promise.race([host.load(APP),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),6000))]);far=x?typeof x==='string'?JSON.parse(x):x:null;if(!far||!far.done)far=null}catch{hostOk=false}
+  const s=own&&far?((far.t||0)>(own.t||0)?far:own):own||far;if(s)S={...S,...s};
+}
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const cap=s=>s[0].toUpperCase()+s.slice(1),opp=()=>cur.col==='white'?'Black':'White';
 const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
@@ -214,7 +228,13 @@ function end(){
   $('wrap').hidden=$('nav').hidden=$('more').hidden=true;strip();
   say(of('h').length+' of '+L.length+' found',[again.length?again.length+(again.length===1?' needs':' need')+' another go. Find one without help and it turns green.':rest.length?'':'You found every one. Leave them a week, then try again.',rest.length?rest.length+' skipped so far.':''].filter(Boolean),again.length||rest.length?'':'good');
   const go=q=>()=>{S.queue=q;open(0)};
-  acts([...(again.length?[['Try those again',go(again),1]]:[]),...(rest.length?[['Play the skipped ones',go(rest),!again.length]]:[]),['Start again',()=>{for(const q of L)delete S.done[q.id];S.queue=null;S.seed=0;open(0)}]]);
+  acts([...(again.length?[['Try those again',go(again),1]]:[]),...(rest.length?[['Play the skipped ones',go(rest),!again.length]]:[]),['Start again',()=>reset(L)]]);
+}
+function reset(L){for(const q of L)delete S.done[q.id];S.queue=null;S.seed=0;save();open(0)}
+function welcome(){
+  which();const v=Q.filter(q=>S.done[q.id]),h=v.filter(q=>S.done[q.id]==='h').length;if(!v.length)return resume();
+  cur=null;phase='start';$('wrap').hidden=$('nav').hidden=$('more').hidden=true;strip();
+  say('Welcome back',['You’ve tried '+v.length+' of '+Q.length+' puzzles, and found '+h+' without help.','Start again clears your results and shuffles the puzzles.']);acts([['Carry on',resume,1],['Start again',()=>{reset(Q);which()}]]);
 }
 /* Some apps that show web pages block links. If one doesn't open, offer its address to copy. */
 let linkTimer;
@@ -233,10 +253,10 @@ function copyBox(a){
   d.append(el('span','Link didn’t open? Try this instead. Your progress is saved.'),o,el('span','Or copy it and paste it into your browser.'),i,b);a.after(d);
 }
 $('prev').onclick=()=>open(S.i-1);$('skip').onclick=()=>open(S.i+1);
-($('data')?Promise.resolve(JSON.parse($('data').textContent)):fetch('mates.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(d=>{
-  Q=d;$('ver').textContent=VERSION+' · '+Q.length+(Q.length===1?' puzzle':' puzzles')+', games to '+UPDATED;
+($('data')?Promise.resolve(JSON.parse($('data').textContent)):fetch('mates.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(async d=>{
+  await restore();Q=d;$('ver').textContent=VERSION+' · '+Q.length+(Q.length===1?' puzzle':' puzzles')+', games to '+UPDATED;
   if(!Q.length){for(const x of['wrap','nav','more','strip','which'])$(x).hidden=true;$('acts').textContent='';return say('No missed mates',['You haven’t missed a mate in 1, 2 or 3 in these games. If you do, it will appear here.'],'good')}
-  if(!Q.some(q=>S.on.includes(q.n)))S.on=[1,2,3];resume();
+  if(!Q.some(q=>S.on.includes(q.n)))S.on=[1,2,3];welcome();
 }).catch(()=>say('The puzzles didn’t load',['Reload the page to try again.'],'bad'));
 }
 </script></body></html>

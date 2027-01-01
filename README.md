@@ -29,7 +29,7 @@ Chess.com games
 | Part | What it gives the player | Needed? |
 |---|---|---|
 | [`library/`](library) | Their games, fetched on a schedule and analysed with Stockfish | Yes |
-| [`coach/`](coach) | An AI that answers from their real games: why am I losing, do I throw away wins, what about this move instead? | Optional |
+| [`coach/`](coach) | An AI that answers from their real games: why am I losing, do I throw away wins, what about this move instead? It can also read a position from a screenshot | Optional |
 | [`apps/after-the-game/`](apps/after-the-game) | A review to step through on a phone, where they retry the moves that cost them something | Optional |
 | [`apps/hold-the-win/`](apps/hold-the-win) | Practice from winning positions they let slip | Optional |
 | [`apps/find-the-mate/`](apps/find-the-mate) | Practice from mates in 1, 2 and 3 they missed | Optional |

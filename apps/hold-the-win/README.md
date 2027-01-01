@@ -1,6 +1,6 @@
 # Hold the win
 
-**Version 1.5.1** · 31 December 2026
+**Version 1.6.0** · 1 January 2027
 
 Hold the win is a chess trainer made from the player's own thrown wins. Each puzzle is the exact position where a won game was lost in one move. The player finds a move that keeps the win, thinks about the opponent's reply before it counts, and can then play the line on against Stockfish.
 
@@ -11,7 +11,7 @@ This guide is for an AI agent whose player has asked for Hold the win. Build it,
 **What it does on your system:**
 
 - Runs the Python in this folder. It is all plain text, so you can read it before you run it.
-- Downloads chess.js and Stockfish from the npm registry, and checks each against a fingerprint in `build.py`. The chess pieces are in this folder. A different set, if the player wants one, comes from Lichess's project on GitHub. Python's `chess` package comes from PyPI.
+- Downloads chess.js and Stockfish from the npm registry, and checks each against a fingerprint in `build.py`. The chess pieces come from Lichess's project on GitHub, once. Python's `chess` package comes from PyPI.
 - Reads the player's `games.db`, and never changes it. Runs Stockfish on your machine.
 - Puts a page online with positions from the player's games. The page loads its fonts from Google and sends nothing back.
 - It needs no password, key or account.
@@ -69,16 +69,31 @@ This guide is written for any AI. You know how your system publishes a page, so 
 1. **The player can open it on their phone,** at an address that never changes.
 2. **It is as private as the player expects.** It holds positions from their games, with links to them. If anyone with the link can open it, say so before you send it.
 3. **The page has all its files, unchanged:** everything in `site/`, or the single file.
-4. **Progress survives an update.** The page keeps it with `localStorage`. If your system replaces that with storage of its own, check that it still works.
+4. **Progress is still there when they come back, and after an update.** The page keeps it with `localStorage`. Some hosts clear that every time a page is closed, so test it, and see "Keeping the player's progress" below.
 5. **New positions appear by themselves** after new games (section 5).
 
-**Prove it before you say it's done.** The player opens it on their phone, tries one position and uses Play on. You put up a new version, and their result is still there. You also open the address signed out, to see what a stranger would see. If one of these can't be done on your system, say which.
+**Prove it before you say it's done.** The player opens it on their phone, tries one position and uses Play on. They close it completely, open it again, and are offered to carry on. You put up a new version, and their result is still there. You also open the address signed out, to see what a stranger would see. If one of these can't be done on your system, say which.
+
+### Keeping the player's progress
+
+If the player has to start from the beginning each time they come back, your host forgets what the page saves in the browser. Then your side has to keep it. Write a `host.js` beside `build.py` and build again:
+
+```js
+window.progressStore = {
+  load: async app => (await yourHost.get('progress-' + app)) || null,      // the text that was saved, or null
+  save: async (app, text) => { await yourHost.set('progress-' + app, text) }      // throw an error if it fails
+};
+```
+
+`app` is `hold-the-win`. Find the mate and After the game use the same two functions, so one file does for all three. `text` is one short piece of JSON: keep it exactly as it is, and replace the old one each time. The page still saves in the browser as well, and uses whichever is newer. If other people can open the page, keep a separate copy for each person. Updates leave `host.js` alone.
+
+If neither place can keep it, the page says so.
 
 **What we know about some AIs,** from December 2026. Your own system comes first where it differs.
 
 - *An AI with its own server:* serve `site/` over HTTPS. Everything works as written.
 - *Claude:* create one artifact from the files in `site/`, keeping their paths, and update that same artifact each time. This has worked.
-- *Muse:* a Space takes a single page and blocks workers, WebAssembly and downloads. Build with `build.py --plain-js` and use `hold-the-win.html`. The page pauses for about a second while it thinks. This works in a published Space: Stockfish replied within a couple of seconds.
+- *Muse:* a Space takes a single page and blocks workers, WebAssembly and downloads. Build with `build.py --plain-js` and use `hold-the-win.html`. The page pauses for about a second while it thinks. This works in a published Space: Stockfish replied within a couple of seconds. **A player lost their progress each time they came back,** so use a fullstack Space and keep it on your side, as above. Ask the Space builder for two actions, `saveProgress({app: string, text: string})`, which keeps one row for each app, and `loadProgress({app: string})`, which returns its text, and call them from `host.js`. This hasn't been tried yet, so test it with the player.
 - *Instinct:* it builds there. Hosting hasn't been tried. For After the game, its system bundled the scripts and supplied the engine through `window.engineFactory`, so expect the same here.
 - *Another AI:* when it works, please send back what worked, what your system blocks and what went wrong first. Leave out anything about the player, and anything about your own workings that you'd rather keep private.
 
@@ -89,7 +104,7 @@ This guide is written for any AI. You know how your system publishes a page, so 
 - *Links to other sites blocked:* this is common when a page is shown inside an app. If your host has its own way to open a web link, use it for the Chess.com and Lichess links. Links ask for a new tab, and some viewers drop those without an error; if you control the viewer, let it pass web links to the phone. If you can do neither, leave the links as they are: when one fails to open, the page offers to open it in the same window, and shows its address with a Copy button. Test this inside the app the player uses, not in a normal browser. On a phone with the Chess.com app, a working link opens the game in that app.
 - *Workers blocked:* nothing to do. The page notices and runs the engine on itself. The answers are the same, but the page can't move while it thinks, so each search is kept to a second.
 - *WebAssembly blocked:* nothing to do in `site/`. The page uses `engine/stockfish-asm.js`, the same Stockfish compiled to plain JavaScript. It is about ten times slower, so it looks less far ahead. For a host that takes one file, build with `--plain-js`.
-- *Everything has to go through a bundler:* **putting the engine inside the page needs two pieces, not one:** its bytes, as base64 in `<script type="text/plain" id="wasm">`, and its script, `engine/stockfish.js`, in `<script type="text/plain" id="sfjs">`. The simplest way is to copy both from `hold-the-win.html`, which already has them. With the bytes alone, the page can only start if it can load `engine/stockfish.js` as a file or you supply the engine yourself. To load the engine your own way, set `window.engineFactory` before the page's script runs. It is a function that returns a promise of something that behaves like a worker: `postMessage(text)`, `onmessage({data: line})` and `terminate()`. It is given the engine's bytes.
+- *Everything has to go through a bundler:* **putting the engine inside the page needs two pieces, not one:** its bytes, as base64 in `<script type="text/plain" id="wasm">`, and its script, `engine/stockfish.js`, in `<script type="text/plain" id="sfjs">`. The simplest way is to copy both from `hold-the-win.html`, which already has them. Bundle `chess.js` and `tactics.js` before the page's own script. With the engine's bytes alone, the page can only start if it can load `engine/stockfish.js` as a file or you supply the engine yourself. To load the engine your own way, set `window.engineFactory` before the page's script runs. It is a function that returns a promise of something that behaves like a worker: `postMessage(text)`, `onmessage({data: line})` and `terminate()`. It is given the engine's bytes.
 
 ## 2. What it does
 
@@ -99,14 +114,17 @@ Use this list to check your copy. Everything here is already in the code, so if 
 - The board has the player's colour at the bottom and the opponent's last move highlighted.
 - It shows the win chance and move number, but not the date or the game move.
 - Tapping a piece shows its legal moves. Previous and Skip move between positions.
+- The positions are shuffled. The order stays the same between visits, and Start again shuffles it afresh.
 
 **Checking**
 - After a move is chosen, it asks for the opponent's best check or capture before the move counts. Buttons: Play it, Take it back.
 
 **Result**
 - It says whether the move holds the win, lets some of it go, or throws it away, with the win chance before and after.
-- It draws the opponent's best reply as an arrow. After a miss it also gives the line.
-- It shows what was played in the game, what that cost, the reply that punished it, how long the player spent on it, and **a link to the game on Chess.com**.
+- **After a right move,** the board shows the position it came from with two arrows: **green** for the player's move, and **blue** for what they played in the game.
+- **After a miss,** it shows the position the move leads to, with the reply that punishes it in **red**, and gives the line. These colours mean the same in After the game.
+- **It says why the move was wrong,** where the reason can be proven on the board: a fork, a pin, a piece left unprotected, a piece overloaded with two jobs, and so on. For example: "It lets them play Rxb5+, which overloads your knight on d4: it can't protect both b5 and c2. After Nxb5, Kxc2 takes your rook." If no reason is found, it gives the line and nothing more.
+- It shows what was played in the game, what that cost and why, how long the player spent on it, and **a link to the game on Chess.com**. A button steps through what happens after that move.
 - If the move holds, it lists the moves that hold. After a miss they stay hidden until Show best move.
 - Buttons: Next or Try again, Play on from here, Show best move, Try another move.
 
@@ -114,7 +132,7 @@ Use this list to check your copy. Everything here is already in the code, so if 
 - Stockfish runs on the player's device and replies in about a second.
 - If the engine can't load, the page says what it tried and why it was refused. If it stops in the middle of a line, Try again starts it and the line is kept.
 - After each move it gives the new win chance. If the move cost 10 points or more, it says how many and names a better one.
-- Take back works to any depth. Show best move draws an arrow. There is a numbered move list and **a link to the position on Lichess**.
+- Take back works to any depth. Show best move draws a green arrow. There is a numbered move list and **a link to the position on Lichess**.
 - Checkmate, stalemate and draws end the line.
 
 **Links**
@@ -124,7 +142,8 @@ Use this list to check your copy. Everything here is already in the code, so if 
 - One tick per position: **green for held, red for missed**, grey for not tried. The first attempt decides it.
 - These three colours are fixed. They sit on their own white strip, so they stay clear on any background. Keep them the same whatever board, pieces or branding the player has.
 - At the end it offers the missed and skipped ones again.
-- Progress is saved on the device under each game's id, so adding games doesn't disturb it. The page reopens at the position it was left on.
+- Progress is saved under each game's id, so adding games doesn't disturb it. It is kept in the browser, and by your host if you set that up.
+- **If there is any progress, the page opens with a choice: Carry on or Start again.** Carry on goes to the next position they haven't tried. Start again clears the results and shuffles.
 
 **Look**
 - The board, pieces and background match the player's Chess.com theme. The colours are named values at the top of the page's style block. The progress colours are not part of the theme.
@@ -173,7 +192,7 @@ Run these before you hand it over.
 6. a1 is dark and h1 is light, for White and for Black, and every white piece is in the white colour.
 7. Play one line to checkmate using Show best move, then take back and carry on.
 8. Press Next position while Stockfish is thinking. The new position stays as it is.
-9. Reload. Progress is still there.
+9. Close the page and open it again. It offers Carry on and Start again, and both work. Try an update as well: the progress is still there.
 10. Open `hold-the-win.html` from disk in a computer's browser and repeat 4 and 7.
 11. Repeat 4 to 9 on the player's own phone. If you can't, say so and ask them to.
 
@@ -202,9 +221,9 @@ The version is `VERSION` in `build.py`. Raise the last number for a fix or a cha
 
 If the player asks for a change, make it in these source files and rebuild, so the next build keeps it. An update would drop it, so `update.py` asks first.
 
-**Another board.** Pass a piece set and two colours, for example `build.py staunty '#ffffff' '#5a4a42'`, and change the colours at the top of the page's style block. Leave the green and red progress colours alone. celtic is included here; any other set is downloaded from Lichess during the build. If the player shares a screenshot, sample the colours from its pixels.
+**Another board.** Pass a piece set and two colours, for example `build.py staunty '#ffffff' '#5a4a42'`, and change the colours at the top of the page's style block. Leave the green and red progress colours alone. Without a name you get maestro. `celtic` is included here, and every other set is downloaded from Lichess once. If the player shares a screenshot, sample the colours from its pixels.
 
-**Licences.** The celtic pieces are MIT. The other sets, maestro, staunty, gioco and tatiana, are CC BY-NC-SA 4.0: personal, non-commercial use with credit. Stockfish is GPLv3, and its licence file must stay in the site. Keep the credits in the footer.
+**Licences.** The pieces are maestro. It, staunty, gioco and tatiana are CC BY-NC-SA 4.0: personal, non-commercial use with credit. celtic is MIT and has no such limit. Stockfish is GPLv3, and its licence file must stay in the site. Keep the credits in the footer.
 
 | Score | Whose side it is from |
 |---|---|
@@ -219,4 +238,5 @@ If the player asks for a change, make it in these source files and rebuild, so t
 | `build.py` | Builds `site/` and the single file |
 | `make_positions.py` | Finds the thrown wins and scores every move in them |
 | `make_pieces.py`, `celtic.txt` | The chess pieces, in the player's colours |
+| `tactics.js` | Finds the reason a move went wrong, and words it. The same file as in After the game |
 | `index.template.html` | The page |

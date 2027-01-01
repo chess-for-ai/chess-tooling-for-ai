@@ -17,7 +17,7 @@ main{max-width:1000px;margin:auto;padding:14px 16px 40px;display:grid;gap:12px}
 @media(min-width:820px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:36px}header,#strip{grid-column:1/-1}}
 </style></head><body>
 @@PIECES@@
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:var(--arrow)"/></marker></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="a-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:var(--arrow)"/></marker><marker id="a-good" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:var(--good)"/></marker><marker id="a-bad" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0 10 5 0 10z" style="fill:var(--bad)"/></marker></defs></svg>
 <main>
 <style>
 header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}h1{font-size:28px;line-height:1.05;font-weight:700}header{color:var(--deep)}
@@ -42,9 +42,10 @@ header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 </style>
 <div id="wrap"><div id="board"></div><svg id="arrow" viewBox="0 0 8 8" aria-hidden="true"></svg></div>
 <style>
-#panel{display:grid;gap:12px;align-content:start;align-self:start;background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #7a1f3a33}#say{min-height:84px}#say h2{font-size:21px;line-height:1.2;font-weight:700;margin-bottom:4px}#say p+p{margin-top:6px}#say.bad h2{color:var(--bad)}#say.good h2{color:var(--good)}
+#panel{display:grid;gap:12px;align-content:start;align-self:start;background:#fff;border-radius:18px;padding:16px;box-shadow:0 4px 14px #7a1f3a33}#say{min-height:84px}#say h2{font-size:21px;line-height:1.2;font-weight:700;margin-bottom:4px}#say p+p{margin-top:6px}i.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}#say.bad h2{color:var(--bad)}#say.good h2{color:var(--good)}
 #acts{display:flex;flex-wrap:wrap;gap:10px}#acts button{flex:1 1 40%;padding:0 8px}
 #more{border-top:1px solid var(--line);padding-top:12px;color:var(--dim);font-size:15px;display:grid;gap:8px}#more b{color:var(--ink)}
+#lost{font-size:14px;color:var(--bad)}#more button{justify-self:start}
 #nav{display:flex;gap:10px;align-items:center;justify-content:space-between}#nav button{border-color:var(--line);color:var(--ink);font-weight:500}
 footer{font-size:13px;color:var(--dim)}
 .copy{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.copy span{flex:1 0 100%}.copy .same{flex:1 0 100%;display:grid;place-items:center;min-height:46px;border-radius:8px;background:var(--key);color:var(--onkey);font-weight:600;text-decoration:none}.copy input{flex:1 1 140px;font:16px system-ui,sans-serif;min-height:46px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
@@ -53,18 +54,32 @@ footer{font-size:13px;color:var(--dim)}
 <div id="say" aria-live="polite"><h2>Loading the positions</h2></div>
 <div id="acts"></div>
 <div id="more" hidden></div>
+<p id="lost" hidden>Your progress can’t be saved on this page, so closing it will lose your results. Tell your AI: it can fix this.</p>
 <div id="nav"><button id="prev">Previous</button><button id="skip">Skip</button></div>
 <footer><b>Hold the win <span id="ver"></span></b><br>A move holds the win if it stays within 10 points of the best move's win chance. Scores: Stockfish 17.1, depth 17. When you play on, pawns promote to a queen. Engine: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, <a href="engine/copying.txt">GPLv3</a>. @@CREDIT@@ Free software: <a href="https://github.com/chess-for-ai/chess-tooling-for-ai">source code</a>, AGPL-3.</footer>
 </section>
 </main>
 <script src="chess.js"></script>
+<script src="tactics.js"></script>
 <script>
 {
 const VERSION='@@VERSION@@',UPDATED='@@UPDATED@@';
 const $=i=>document.getElementById(i),KEY='hold-the-win-v1';
 let Q=[],S={done:{},queue:null,i:0},cur,phase,sel,mv,failed,P=null,run=0;
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.done)S=s}catch{}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+/* ---------- progress. It is kept in this browser, and also by the host if host.js gives the page a progressStore: {load(app), save(app, text)}. The newer one counts ---------- */
+const APP='hold-the-win',host=window.progressStore;let kept=true,saving=null,hostOk=!!host;
+const local=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));return s&&s.done?s:null}catch{return null}};
+const save=()=>{
+  S.t=Date.now();const t=JSON.stringify(S);try{localStorage.setItem(KEY,t);kept=localStorage.getItem(KEY)===t}catch{kept=false}
+  if(host){clearTimeout(saving);saving=setTimeout(()=>Promise.resolve().then(()=>host.save(APP,t)).then(()=>{hostOk=true;note()},()=>{hostOk=false;note()}),300)}
+  note();
+};
+const note=()=>{$('lost').hidden=kept||hostOk};
+async function restore(){
+  const own=local();let far=null;
+  if(host)try{const x=await Promise.race([host.load(APP),new Promise((_,no)=>setTimeout(()=>no(Error('slow')),6000))]);far=x?typeof x==='string'?JSON.parse(x):x:null;if(!far||!far.done)far=null}catch{hostOk=false}
+  const s=own&&far?((far.t||0)>(own.t||0)?far:own):own||far;if(s)S={queue:null,i:0,...s};
+}
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const cap=s=>s[0].toUpperCase()+s.slice(1),opp=()=>cur.col==='white'?'Black':'White';
 const names={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
@@ -74,7 +89,7 @@ const best=q=>Math.max(...Object.values(q.mv).map(m=>m.w));
 const holds=(q,m)=>m.w>=best(q)-10;
 const chance=m=>m.end?'checkmate':m.m>0?'mate in '+m.m:m.m!=null&&m.m<=0?'they mate in '+Math.max(1,-m.m):m.w+'%';
 
-function draw(fen,last,arrow){
+function draw(fen,last,arrows=[]){              /* arrows: [move, 'good' | 'arrow' | 'bad']. Green is a move that holds, blue is what was played in the game, red is the reply that punishes */
   const b=parse(fen),bd=$('board'),had=document.activeElement?.dataset?.s;bd.textContent='';
   const tos=!sel?[]:phase==='play'?P.g.moves({square:sel,verbose:true}).map(m=>m.to):Object.keys(cur.mv).filter(u=>u.startsWith(sel)).map(u=>u.slice(2,4));
   for(let r=0;r<8;r++)for(let c=0;c<8;c++){
@@ -86,14 +101,19 @@ function draw(fen,last,arrow){
     e.onclick=()=>tap(s,p);bd.append(e);if(had===s)e.focus({preventScroll:true});
   }
   const a=$('arrow');a.textContent='';
-  if(arrow){const[p,q]=[xy(arrow.slice(0,2)),xy(arrow.slice(2,4))],l=document.createElementNS('http://www.w3.org/2000/svg','line');
-    for(const[k,v]of Object.entries({x1:p[0]+.5,y1:p[1]+.5,x2:q[0]+.5,y2:q[1]+.5,style:'stroke:var(--arrow)','stroke-width':.16,'stroke-linecap':'round','marker-end':'url(#ah)',opacity:.9}))l.setAttribute(k,v);a.append(l)}
+  for(const[u,c]of arrows)if(u){const[p,q]=[xy(u.slice(0,2)),xy(u.slice(2,4))],l=document.createElementNS('http://www.w3.org/2000/svg','line');
+    for(const[k,v]of Object.entries({x1:p[0]+.5,y1:p[1]+.5,x2:q[0]+.5,y2:q[1]+.5,style:'stroke:var(--'+c+')','stroke-width':.16,'stroke-linecap':'round','marker-end':'url(#a-'+c+')',opacity:.9}))l.setAttribute(k,v);a.append(l)}
 }
-function say(h,ps,cls){const s=$('say');s.className=cls||'';s.textContent='';s.append(el('h2',h),...ps.map(t=>el('p',t)))}
+function say(h,ps,cls){const s=$('say');s.className=cls||'';s.textContent='';s.append(el('h2',h),...ps.map(t=>{if(typeof t==='string')return el('p',t);const p=el('p');p.append(t);return p}))}
 function acts(l){$('acts').textContent='';for(const[t,f,m]of l){const b=el('button',t,m?'main':'');b.onclick=f;$('acts').append(b)}}
 function strip(){
   $('strip').textContent='';Q.forEach(q=>{const i=el('i');i.className=(S.done[q.id]==='h'?'h ':S.done[q.id]?'x ':'')+(q===cur?'now':'');$('strip').append(i)});
   const v=Object.values(S.done);$('strip').setAttribute('aria-label',v.filter(x=>x==='h').length+' held, '+v.filter(x=>x!=='h').length+' missed, '+(Q.length-v.length)+' not tried');$('count').textContent=v.length?v.filter(x=>x==='h').length+' of '+v.length+' held':Q.length+' positions';
+}
+/* a shuffled order that stays the same between visits, so the ticks and the place they stopped still fit. New positions find their own places in it. Start again shuffles it afresh. Progress from before there was a shuffle keeps its old order */
+function shuffle(){
+  if(!S.seed&&!Object.keys(S.done).length){S.seed=1+Math.floor(Math.random()*1e9)}if(!S.seed)return;
+  const at=s=>{let h=S.seed;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h=Math.imul(h^h>>>15,2246822507)>>>0;return(h^h>>>13)>>>0};Q=[...Q].sort((a,b)=>at(a.id)-at(b.id)||(a.id<b.id?-1:1));
 }
 const list=()=>S.queue?S.queue.map(id=>Q.find(q=>q.id===id)).filter(Boolean):Q;
 function open(i){
@@ -116,34 +136,49 @@ function tap(s,p){
   draw(cur.fen,cur.prev&&[cur.prev.slice(0,2),cur.prev.slice(2,4)]);
 }
 function judge(){
-  const m=cur.mv[mv],b=best(cur),ok=holds(cur,m),drop=b-m.w;phase='done';
+  const ok=holds(cur,cur.mv[mv]);
   if(!S.done[cur.id]){S.done[cur.id]=ok?'h':'x'}else if(ok&&S.queue&&!failed)S.done[cur.id]='h';
-  if(!ok)failed=true;save();strip();
-  draw(m.f,[mv.slice(0,2),mv.slice(2,4)],m.ru);
-  const line=m.l?.length>1?'Best play from there: '+m.l.join(' ')+'.':'';
+  if(!ok)failed=true;save();strip();result();load().catch(()=>{});
+}
+function result(){
+  const m=cur.mv[mv],b=best(cur),ok=holds(cur,m),drop=b-m.w,was=cur.mv[cur.played],other=ok&&mv!==cur.played;phase='done';sel=null;
+  /* right: both moves on the position they came from, so they can be compared. Wrong: the position it leads to, with the reply */
+  if(other&&!m.end)draw(cur.fen,null,[[cur.played,'arrow'],[mv,'good']]);else draw(m.f,[mv.slice(0,2),mv.slice(2,4)],ok?[]:[[m.ru,'bad']]);
   if(m.end)say(m.s+' is checkmate',['Nothing left to hold.'],'good');
-  else if(ok)say(m.s+(mv===top()?' is the best move':' holds the win'),['Win chance after it: '+chance(m)+'.'+(m.r?' Their best reply is '+m.r+'.':'')],'good');
-  else say(drop>=20?m.s+' throws it away':m.s+' lets some of it go',[b+'% to '+chance(m)+'.'+(m.r?' '+opp()+' plays '+m.r+(m.t?', the kind of reply to look for.':'. It isn’t a check or capture, so this one is harder to spot.'):''),line].filter(Boolean),'bad');
+  else if(ok)say(m.s+(mv===top()?' is the best move':' holds the win'),[key([['good','your move, '+m.s],['arrow',was.s+', which you played in the game']]),'Win chance after it: '+chance(m)+'.'+(m.r?' Their best reply is '+m.r+'.':'')],'good');
+  else{const w=reason(mv);say(drop>=20?m.s+' throws it away':m.s+' lets some of it go',[b+'% to '+chance(m)+'.'+(w?' '+w:m.r?' '+opp()+' plays '+m.r+(m.t?', the kind of reply to look for.':'. It isn’t a check or capture, so this one is harder to spot.'):''),m.l?.length>1?'Best play from there: '+m.l.join(' ')+'.':''].filter(Boolean),'bad')}
   if(ok){reveal();acts([['Next',()=>open(S.i+1),1],...on(m),...(mv===top()?[]:[['Show best move',showBest]]),['Try another move',fresh]])}
-  else{const o=$('more');o.textContent='';o.append(game());o.hidden=false}
-  if(!ok)acts([['Try again',fresh,1],...on(m),['Show best move',()=>{reveal();showBest()}]]);
-  load().catch(()=>{});
+  else{const o=$('more');o.textContent='';o.append(...game());o.hidden=false;acts([['Try again',fresh,1],...on(m),['Show best move',()=>{reveal();showBest()}]])}
+}
+/* what the colours on the board mean */
+const key=l=>{const s=el('span');l.forEach(([c,t],i)=>{const d=el('i',null,'dot');d.style.background='var(--'+c+')';s.append(d,(i?t[0].toUpperCase()+t.slice(1):t[0].toUpperCase()+t.slice(1))+(i<l.length-1?'. ':'.'))});return s};
+/* the line after a move, as squares instead of names */
+function after(u){const g=new Chess(cur.full),x=g.move(uci(u)),fen=g.fen(),pv=[];for(const s of cur.mv[u].l||[cur.mv[u].r].filter(Boolean)){const y=g.move(s);if(!y)break;pv.push(y.from+y.to+(y.promotion||''))}return{fen,pv,x}}
+/* why a move went wrong, checked on the board. Nothing if no reason was found */
+function reason(u){try{const{fen,pv,x}=after(u);return Words.why(fen,pv,x.captured?Tactics.V[x.captured]:0,null,x)}catch{return''}}
+/* step through what happens after a move, then come back */
+function punish(u,back,k=1){
+  const m=cur.mv[u],{pv}=after(u),g=new Chess(cur.full),all=[u,...pv],w=reason(u);phase='show';sel=null;let last=null,san='';for(const q of all.slice(0,k)){const x=g.move(uci(q));last=[x.from,x.to];san=x.san}
+  const mine=k%2===1,next=all[k];draw(g.fen().split(' ')[0],last,next?[[next,mine?'bad':'arrow']]:[]);
+  say(k===1?'After '+m.s:(mine?'You play ':opp()+' plays ')+san,[k===1?best(cur)+'% to '+chance(m)+'.'+(w?' '+w:''):next?'':'That’s the end of the line.'].filter(Boolean));
+  $('more').hidden=$('nav').hidden=true;if(k===1)scrollTo(0,0);acts([...(next?[['Next move',()=>punish(u,back,k+1),1]]:[]),...(k>1?[['Back a move',()=>punish(u,back,k-1)]]:[]),['Done',()=>{$('more').hidden=$('nav').hidden=false;back()},!next]]);
 }
 const top=()=>Object.keys(cur.mv)[0];
 function showBest(){
-  const u=top(),m=cur.mv[u];mv=u;draw(cur.fen,null,u);
-  say('Best is '+m.s+'.',['Win chance after it: '+chance(m)+'.',m.l?'Best play from there: '+m.l.join(' ')+'.':''].filter(Boolean));
+  const u=top(),m=cur.mv[u];mv=u;draw(cur.fen,null,[[cur.played,'arrow'],[u,'good']]);
+  phase='done';say('Best is '+m.s+'.',[key([['good',m.s],['arrow',cur.mv[cur.played].s+', which you played in the game']]),'Win chance after it: '+chance(m)+'.',m.l?'Best play from there: '+m.l.join(' ')+'.':''].filter(Boolean));
   acts([['Next',()=>open(S.i+1),1],...on(m),['Try another move',fresh]]);
 }
 function game(){
-  const p=cur.mv[cur.played],g=el('p'),same=mv===cur.played;
-  g.append(el('b',same?'You played '+p.s+' in the game too. ':'In the game you played '+p.s+': '),same?'':best(cur)+'% to '+chance(p)+(p.r?', because of '+p.r:'')+'. ',cur.spent!=null?'You spent '+Math.max(1,Math.round(cur.spent))+' s on it. ':'');
-  const l=el('a','Open the '+cur.date+' game on Chess.com');l.href=cur.url;l.target='_blank';l.rel='noopener';g.append(l);return g;
+  const p=cur.mv[cur.played],g=el('p'),same=mv===cur.played,w=reason(cur.played),view=phase==='done'&&mv,again=()=>{mv=view;const u=mv;holds(cur,cur.mv[u])||u!==top()?result():showBest()};
+  g.append(el('b',same?'You played '+p.s+' in the game too. ':'In the game you played '+p.s+': '),same?'':best(cur)+'% to '+chance(p)+'. '+(w?w+' ':p.r?'The reply that did it was '+p.r+'. ':''),cur.spent!=null?'You spent '+Math.max(1,Math.round(cur.spent))+' s on it. ':'');
+  const l=el('a','Open the '+cur.date+' game on Chess.com');l.href=cur.url;l.target='_blank';l.rel='noopener';g.append(l);if(!p.r)return[g];
+  const b=el('button','See what happens after '+p.s);b.onclick=()=>punish(cur.played,again);return[g,b];
 }
 function reveal(){
   const k=Object.values(cur.mv).filter(m=>holds(cur,m)).sort((a,b)=>b.w-a.w||(b.m>0)-(a.m>0)),o=$('more');o.textContent='';o.hidden=false;$('skip').hidden=true;
   const a=el('p');a.append(el('b',k.length===1?'Only one move holds: ':k.length+' moves hold: '),k.slice(0,6).map(m=>m.s+' ('+chance(m)+')').join(', ')+(k.length>6?' and '+(k.length-6)+' more.':'.'));
-  o.append(a,game());
+  o.append(a,...game());
 }
 /* Playing the line on against Stockfish, on this device. It runs in a background worker where the page is allowed one. Where it isn't, it runs on the page itself: same engine, but the page can't move while it thinks. */
 const on=m=>m.end?[]:[['Play on from here',playOn]];
@@ -267,7 +302,7 @@ function back(){
 }
 async function hint(){
   const id=run,p=P;if(!p.pre)return;let a;try{a=await p.pre}catch(e){if(id===run)engineOff(e,resume);return}if(id!==run||!a.best)return;
-  const m=new Chess(p.g.fen()).move(uci(a.best));sel=null;draw(brd(),lastSq(),a.best);say('Best is '+m.san+'.',['It keeps you at about '+a.w+'%. Play it, or try your own.']);
+  const m=new Chess(p.g.fen()).move(uci(a.best));sel=null;draw(brd(),lastSq(),[[a.best,'good']]);say('Best is '+m.san+'.',['It keeps you at about '+a.w+'%. Play it, or try your own.']);
 }
 function over(){
   const g=P.g;P.busy=true;run++;const won=g.in_checkmate()&&g.turn()!==cur.col[0];
@@ -284,7 +319,15 @@ function end(){
   $('wrap').hidden=$('nav').hidden=true;$('more').hidden=true;strip();
   say(h+' of '+Q.length+' held',[miss.length?miss.length+' to replay. Hold one first time in a replay and it turns to held.':left.length?'':'Every one held. Leave it a week, then start again.',left.length?left.length+' skipped so far.':''].filter(Boolean));
   const go=q=>()=>{S.queue=q;open(0)};
-  acts([...(miss.length?[['Replay the missed ones',go(miss),1]]:[]),...(left.length?[['Play the skipped ones',go(left),!miss.length]]:[]),['Start again',()=>{S={done:{},queue:null,i:0};open(0)}]]);
+  acts([...(miss.length?[['Replay the missed ones',go(miss),1]]:[]),...(left.length?[['Play the skipped ones',go(left),!miss.length]]:[]),['Start again',reset]]);
+}
+function reset(){S={done:{},queue:null,i:0};shuffle();save();open(0)}
+/* carry on where they were, or at the first one not tried */
+function carryOn(){const L=list(),at=L.findIndex(q=>q.id===S.at),later=L.findIndex((q,i)=>i>at&&!S.done[q.id]),next=later>=0?later:L.findIndex(q=>!S.done[q.id]);if(at>=0&&(S.queue||!S.done[S.at]))return open(at);open(next<0?L.length:next)}
+function welcome(){
+  const v=Q.filter(q=>S.done[q.id]),h=v.filter(q=>S.done[q.id]==='h').length;if(!v.length)return carryOn();
+  cur=null;phase='start';$('wrap').hidden=$('nav').hidden=$('more').hidden=true;strip();
+  say('Welcome back',['You’ve tried '+v.length+' of '+Q.length+' positions, and held '+h+'.','Start again clears your results and shuffles the positions.']);acts([['Carry on',carryOn,1],['Start again',reset]]);
 }
 /* Some apps that show web pages block links. If one doesn't open, offer its address to copy. */
 let linkTimer;
@@ -303,6 +346,6 @@ function copyBox(a){
   d.append(el('span','Link didn’t open? Try this instead. Your progress is saved.'),o,el('span','Or copy it and paste it into your browser.'),i,b);a.after(d);
 }
 $('prev').onclick=()=>open(S.i-1);$('skip').onclick=()=>open(S.i+1);
-($('data')?Promise.resolve(JSON.parse($('data').textContent)):fetch('positions.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(d=>{Q=d;$('ver').textContent=VERSION+' · '+Q.length+' positions, updated '+UPDATED;if(!Q.length){$('wrap').hidden=$('nav').hidden=$('more').hidden=true;$('acts').textContent='';return say('Nothing to practise yet',['None of your lost games has been a win thrown away in one move. If one is, it will appear here.'],'good')}const L=list(),at=L.findIndex(q=>q.id===S.at),next=L.findIndex(q=>!S.done[q.id]);open(at>=0?at:Math.max(0,next))}).catch(()=>say('The positions didn’t load',['Reload the page to try again.'],'bad'));
+($('data')?Promise.resolve(JSON.parse($('data').textContent)):fetch('positions.json').then(r=>{if(!r.ok)throw 0;return r.json()})).then(async d=>{await restore();Q=d;shuffle();$('ver').textContent=VERSION+' · '+Q.length+' positions, updated '+UPDATED;if(!Q.length){$('wrap').hidden=$('nav').hidden=$('more').hidden=true;$('acts').textContent='';return say('Nothing to practise yet',['None of your lost games has been a win thrown away in one move. If one is, it will appear here.'],'good')}welcome()}).catch(()=>say('The positions didn’t load',['Reload the page to try again.'],'bad'));
 }
 </script></body></html>
