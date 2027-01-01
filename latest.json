@@ -1,6 +1,18 @@
 {
  "releases": [
   {
+   "version": "1.1.1",
+   "date": "2027-01-01",
+   "new": {},
+   "agent": {
+    "all": [
+     "Nothing changes in the apps. 1.1.0 made the updater ask about a new web address, 127.0.0.1. That was only this machine, used by a test."
+    ]
+   },
+   "manifest": "adfd848eea0c2df5e2b720a3e1207e1d1bf226a5084cc55b3a12eb6920c1bef6",
+   "commit": "ad354d94c627e56482bbe597d6ad85438d465f2a"
+  },
+  {
    "version": "1.1.0",
    "date": "2027-01-01",
    "new": {
