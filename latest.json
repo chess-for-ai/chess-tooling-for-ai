@@ -1,6 +1,28 @@
 {
  "releases": [
   {
+   "version": "1.1.2",
+   "date": "2027-01-01",
+   "new": {
+    "after-the-game": [
+     "Progress can no longer be replaced by a fresh start if your AI's copy is slow to load."
+    ],
+    "hold-the-win": [
+     "Progress can no longer be replaced by a fresh start if your AI's copy is slow to load."
+    ],
+    "find-the-mate": [
+     "Progress can no longer be replaced by a fresh start if your AI's copy is slow to load."
+    ]
+   },
+   "agent": {
+    "hold-the-win": [
+     "The guide now has a host.js for a page that runs in a frame, which has worked on Muse. If yours already works, leave it alone."
+    ]
+   },
+   "manifest": "de1fc596ddc968739dda69f88581284a59848c0598c6109d6d6014eb6daa258f",
+   "commit": "ce489b5bf3ef0e1d2856aa3e210bda6917235151"
+  },
+  {
    "version": "1.1.1",
    "date": "2027-01-01",
    "new": {},
