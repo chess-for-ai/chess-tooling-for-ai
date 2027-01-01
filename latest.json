@@ -1,6 +1,18 @@
 {
  "releases": [
   {
+   "version": "1.1.3",
+   "date": "2027-01-01",
+   "new": {},
+   "agent": {
+    "build-your-own": [
+     "New section, 'Keep their place': how anything you build should save the player's progress, and offer Carry on or Start again."
+    ]
+   },
+   "manifest": "c52b1d66ca05fc7b6fb4e8d5faaeedbf72ba483d37f4515b8e76d7acc764e832",
+   "commit": "be3f9c91ca9c365e73e1127c25bf9a24e7e4ce48"
+  },
+  {
    "version": "1.1.2",
    "date": "2027-01-01",
    "new": {
